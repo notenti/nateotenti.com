@@ -24,9 +24,9 @@ const fonts = await Promise.all(
   })),
 );
 
-// The blob from the favicon (32×32 viewBox).
-const BLOB =
-  'M6.44 4.78C7.43 4.07 8.55 3.52 9.64 3.05C10.74 2.58 11.86 2.2 13.01 1.96C14.15 1.73 15.34 1.58 16.51 1.65C17.68 1.72 18.9 1.96 20.03 2.4C21.16 2.83 22.26 3.49 23.28 4.24C24.3 5 25.27 5.92 26.14 6.93C27.02 7.94 27.87 9.09 28.52 10.3C29.17 11.51 29.71 12.88 30.04 14.19C30.37 15.5 30.49 16.89 30.5 18.17C30.51 19.45 30.37 20.72 30.12 21.88C29.87 23.05 29.51 24.18 29 25.18C28.49 26.18 27.84 27.11 27.06 27.86C26.27 28.61 25.32 29.24 24.28 29.66C23.24 30.08 22.02 30.31 20.81 30.35C19.6 30.39 18.27 30.19 17.02 29.9C15.76 29.61 14.49 29.12 13.27 28.6C12.06 28.09 10.85 27.51 9.72 26.82C8.59 26.14 7.44 25.38 6.48 24.49C5.51 23.6 4.63 22.57 3.92 21.51C3.21 20.44 2.64 19.27 2.24 18.08C1.83 16.9 1.55 15.63 1.5 14.4C1.45 13.17 1.57 11.85 1.94 10.67C2.3 9.5 2.94 8.31 3.69 7.33C4.44 6.35 5.45 5.5 6.44 4.78Z';
+// The N monogram from the favicon (32×32 viewBox), set in Allo 650.
+const MONOGRAM =
+  'M10.81 23.5Q10.26 23.5 10.04 23.28Q9.82 23.07 9.82 22.51L9.82 9.49Q9.82 9.12 9.92 8.91Q10.02 8.69 10.23 8.6Q10.45 8.5 10.81 8.5L12.02 8.5Q12.51 8.5 12.74 8.63Q12.96 8.75 13.23 9.16L17.86 16.55Q18.07 16.9 18.51 17.64Q18.94 18.39 19.38 19.09Q19.37 18.6 19.36 18.1Q19.36 17.6 19.35 17.15Q19.35 16.7 19.35 16.38L19.35 9.49Q19.35 8.93 19.56 8.72Q19.78 8.5 20.32 8.5L21.2 8.5Q21.74 8.5 21.96 8.72Q22.18 8.93 22.18 9.49L22.18 22.51Q22.18 22.88 22.09 23.09Q21.99 23.31 21.77 23.4Q21.55 23.5 21.2 23.5L19.97 23.5Q19.48 23.5 19.26 23.37Q19.04 23.25 18.77 22.84L14.63 16.24Q14.46 15.98 14.15 15.47Q13.84 14.96 13.44 14.29Q13.05 13.62 12.61 12.89Q12.64 13.86 12.65 14.72Q12.65 15.59 12.65 16.18Q12.65 16.19 12.65 16.2Q12.65 16.21 12.65 16.22L12.65 22.51Q12.65 23.07 12.44 23.28Q12.22 23.5 11.68 23.5Z';
 
 type Node = { type: string; props: Record<string, unknown> };
 const h = (type: string, style: Record<string, unknown>, ...children: unknown[]): Node => ({
@@ -34,14 +34,18 @@ const h = (type: string, style: Record<string, unknown>, ...children: unknown[])
   props: { style, children: children.length === 1 ? children[0] : children },
 });
 
-const blob = (size: number, style: Record<string, unknown> = {}) => ({
+// Sits at the bottom right, level with the footer.
+const logo = (size = 64) => ({
   type: 'svg',
   props: {
     width: size,
     height: size,
     viewBox: '0 0 32 32',
-    style,
-    children: { type: 'path', props: { d: BLOB, fill: INK } },
+    style: { position: 'absolute', right: 80, bottom: 76 },
+    children: [
+      { type: 'rect', props: { width: 32, height: 32, rx: 7, fill: INK } },
+      { type: 'path', props: { d: MONOGRAM, fill: '#ffffff' } },
+    ],
   },
 });
 
@@ -81,7 +85,7 @@ const textColumn = (children: unknown[], width = WIDTH) =>
 
 function homeCard() {
   return page(
-    blob(380, { position: 'absolute', right: -70, bottom: -90 }),
+    logo(),
     textColumn([
       h(
         'div',
@@ -100,7 +104,7 @@ function homeCard() {
 
 function titleCard(title: string, subtitle: string) {
   return page(
-    blob(380, { position: 'absolute', right: -70, bottom: -90 }),
+    logo(),
     textColumn([
       h(
         'div',
@@ -158,7 +162,7 @@ async function postCard(title: string, date: Date, location: string, cover?: str
             style: { width: photoWidth, height: HEIGHT, objectFit: 'cover' },
           },
         }
-      : blob(380, { position: 'absolute', right: -70, bottom: -90 }),
+      : logo(),
   );
 }
 
