@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
 import mdx from '@astrojs/mdx';
+import resumeEditor from './scripts/resume-editor.mjs';
 
 export default defineConfig({
   integrations: [tailwind(), mdx()],
@@ -10,4 +11,5 @@ export default defineConfig({
   image: {
     domains: ['images.nateotenti.com'],
   },
+  vite: { plugins: [resumeEditor()] },
 });
