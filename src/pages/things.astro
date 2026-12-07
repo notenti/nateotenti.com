@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+// Things I've made, newest first.
+const things = [
+  {
+    name: 'Windward',
+    url: 'https://windward.day',
+    blurb: 'Procedurally generated beaches for your desktop.',
+    image: '/things/windward.png',
+    // Pixel art: scale it up without smoothing.
+    pixelated: true,
+  },
+];
+---
+
+<BaseLayout title="Things - Nate Otenti" description="Things I've made.">
+  <main class="min-h-screen p-4 md:p-8">
+    <div class="max-w-2xl">
+      <header class="mb-12">
+        <a href="/" class="text-sm font-medium text-black ink-link mb-2 inline-block">&larr; home</a>
+        <h1 class="text-3xl lg:text-4xl font-[650] text-black tracking-tight">Things</h1>
+        <p class="text-black mt-2">Things I've made.</p>
+      </header>
+
+      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        {things.map((thing) => (
+          <li>
+            <a href={thing.url} target="_blank" rel="noopener noreferrer" class="group block text-black">
+              <img
+                src={thing.image}
+                alt=""
+                width="480"
+                height="300"
+                class:list={[
+                  'w-full aspect-[8/5] object-cover rounded border border-neutral-200 group-hover:border-black transition-colors duration-200 ease-in-out',
+                  thing.pixelated && '[image-rendering:pixelated]',
+                ]}
+                loading="lazy"
+              />
+              <div class="mt-3 inline-flex items-center gap-1.5">
+                <span class="font-semibold ink-link">{thing.name}</span>
+                <svg class="w-2 h-2 text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 8L8 2M8 2H3.5M8 2v4.5" />
+                </svg>
+              </div>
+              <p class="text-sm text-black mt-0.5">{thing.blurb}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </main>
+</BaseLayout>
