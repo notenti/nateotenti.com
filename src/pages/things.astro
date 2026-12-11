@@ -24,57 +24,59 @@ const things = [
 
 <BaseLayout title="Things - Nate Otenti" description="Things I've made.">
   <main class="min-h-screen p-4 md:p-8">
-    <div class="max-w-2xl">
-      <header class="mb-12">
-        <a href="/" class="text-sm font-medium text-black ink-link mb-2 inline-block">&larr; home</a>
-        <h1 class="text-3xl lg:text-4xl font-[650] text-black tracking-tight">Things</h1>
-        <p class="text-black mt-2">Things I've made.</p>
-      </header>
+    <div class="max-w-screen-2xl mx-auto">
+      <div class="max-w-2xl">
+        <header class="mb-8">
+          <a href="/" class="text-sm font-medium text-black ink-link mb-2 inline-block">&larr; home</a>
+          <h1 class="text-3xl lg:text-4xl font-[650] text-black tracking-tight">Things</h1>
+          <p class="text-black mt-2">Things I've made.</p>
+        </header>
 
-      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-        {things.map((thing) => (
-          <li>
-            <a href={thing.url} target="_blank" rel="noopener noreferrer" class="group block text-black">
-              {thing.appIcon ? (
-                <div class="relative w-full aspect-[8/5] overflow-hidden rounded border border-neutral-200 bg-neutral-50 group-hover:border-black transition-colors duration-200 ease-in-out">
-                  {/* The wrapper is the square (padding-bottom: 100% works in every Safari); the image only fills it, so it can't stretch. */}
-                  <div class="absolute left-1/2 top-[22%] w-[68.75%] -translate-x-1/2 -rotate-6 rounded-[22.5%] overflow-hidden shadow-[0_2px_4px_rgba(0,0,0,0.06),0_12px_32px_rgba(0,0,0,0.12)]">
-                    <div class="relative w-full pb-[100%]">
-                      <img
-                        src={thing.image}
-                        alt=""
-                        width="512"
-                        height="512"
-                        class="absolute inset-0 w-full h-full object-cover"
-                        loading="lazy"
-                      />
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          {things.map((thing) => (
+            <li>
+              <a href={thing.url} target="_blank" rel="noopener noreferrer" class="group block text-black">
+                {thing.appIcon ? (
+                  <div class="relative w-full aspect-[8/5] overflow-hidden rounded border border-neutral-200 bg-neutral-50 group-hover:border-black transition-colors duration-200 ease-in-out">
+                    {/* The wrapper is the square (padding-bottom: 100% works in every Safari); the image only fills it, so it can't stretch. */}
+                    <div class="absolute left-1/2 top-[22%] w-[68.75%] -translate-x-1/2 -rotate-6 rounded-[22.5%] overflow-hidden shadow-[0_2px_4px_rgba(0,0,0,0.06),0_12px_32px_rgba(0,0,0,0.12)]">
+                      <div class="relative w-full pb-[100%]">
+                        <img
+                          src={thing.image}
+                          alt=""
+                          width="512"
+                          height="512"
+                          class="absolute inset-0 w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      </div>
                     </div>
                   </div>
+                ) : (
+                  <img
+                    src={thing.image}
+                    alt=""
+                    width="480"
+                    height="300"
+                    class:list={[
+                      'w-full aspect-[8/5] object-cover rounded border border-neutral-200 group-hover:border-black transition-colors duration-200 ease-in-out',
+                      thing.pixelated && '[image-rendering:pixelated]',
+                    ]}
+                    loading="lazy"
+                  />
+                )}
+                <div class="mt-3 inline-flex items-center gap-1.5">
+                  <span class="font-semibold ink-link">{thing.name}</span>
+                  <svg class="w-2 h-2 text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 8L8 2M8 2H3.5M8 2v4.5" />
+                  </svg>
                 </div>
-              ) : (
-                <img
-                  src={thing.image}
-                  alt=""
-                  width="480"
-                  height="300"
-                  class:list={[
-                    'w-full aspect-[8/5] object-cover rounded border border-neutral-200 group-hover:border-black transition-colors duration-200 ease-in-out',
-                    thing.pixelated && '[image-rendering:pixelated]',
-                  ]}
-                  loading="lazy"
-                />
-              )}
-              <div class="mt-3 inline-flex items-center gap-1.5">
-                <span class="font-semibold ink-link">{thing.name}</span>
-                <svg class="w-2 h-2 text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M2 8L8 2M8 2H3.5M8 2v4.5" />
-                </svg>
-              </div>
-              <p class="text-sm text-black mt-0.5">{thing.blurb}</p>
-            </a>
-          </li>
-        ))}
-      </ul>
+                <p class="text-sm text-black mt-0.5">{thing.blurb}</p>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   </main>
 </BaseLayout>
