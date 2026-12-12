@@ -39,7 +39,7 @@ const things = [
                 {thing.appIcon ? (
                   <div class="relative w-full aspect-[8/5] overflow-hidden rounded border border-neutral-200 bg-neutral-50 group-hover:border-black transition-colors duration-200 ease-in-out">
                     {/* The wrapper is the square (padding-bottom: 100% works in every Safari); the image only fills it, so it can't stretch. */}
-                    <div class="absolute left-1/2 top-[22%] w-[68.75%] -translate-x-1/2 -rotate-6 rounded-[22.5%] overflow-hidden shadow-[0_2px_4px_rgba(0,0,0,0.06),0_12px_32px_rgba(0,0,0,0.12)]">
+                    <div class="absolute left-1/2 top-[22%] w-[68.75%] -translate-x-1/2 -rotate-6 rounded-[22.5%] overflow-hidden border border-neutral-200 group-hover:border-black transition-colors duration-200 ease-in-out">
                       <div class="relative w-full pb-[100%]">
                         <img
                           src={thing.image}
