@@ -2,12 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Allo by Josh Puckett, SIL Open Font License (public/fonts/Allo-OFL.txt).
-   AlloLatin.woff2 is AlloVariable cut down for the web: roundness pinned at its
-   default (50), only Latin glyphs kept (169 KB instead of 449 KB), and the
-   Hawaiian ʻokina (U+02BB) mapped to Allo's left quote, which it otherwise lacks. The full
-   file loads only if a page uses a character outside that range. Order matters:
-   where faces overlap the later one wins, so the subset comes second. */
+/* Allo 1.2.5 by Josh Puckett, SIL Open Font License (public/fonts/Allo-OFL.txt).
+   Both files are Allo's "Friendly" variable font (roundness pinned at its
+   default, 50), with the Hawaiian ʻokina (U+02BB) mapped to Allo's left quote,
+   which it otherwise lacks. AlloLatin.woff2 keeps only Latin glyphs (202 KB
+   instead of 386 KB); the full file loads only if a page uses a character
+   outside that range. Order matters: where faces overlap the later one wins,
+   so the subset comes second. */
 @font-face {
   font-family: 'Allo';
   src: url('/fonts/AlloVariable.woff2') format('woff2');
