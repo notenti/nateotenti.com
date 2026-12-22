@@ -1,0 +1,87 @@
+---
+// "Back to top": the page scrolls up and the poodle leaps up with it, landing by the
+// title. It's only along for the ride, so the scroll never waits for it.
+---
+
+<button type="button" class="back-to-top text-black">
+  &uarr; <span class="ink-link">back to top</span>
+</button>
+
+<script>
+  import { CROUCH, LAND, LEAP, calm, clamp, createPoodle, ease, gallop, sitting, wait, wave } from '../scripts/poodle.js';
+
+  const easeOut = (k: number) => 1 - (1 - k) ** 3;
+  const flying = (t: number) => ({ ...LEAP, ear: -22 + 10 * wave(t * 3), tail: 16 + 8 * wave(t * 2.5), nfy: LEAP.nfy + 30 * wave(t * 2), nhy: LEAP.nhy + 30 * wave(t * 2 + 0.4) });
+  let layer: HTMLElement | undefined;
+  let dog: ReturnType<typeof createPoodle> | undefined;
+
+  const leave = () => {
+    dog?.remove();
+    layer?.remove();
+    dog = layer = undefined;
+  };
+
+  async function leap(from: DOMRect) {
+    leave();
+    const box = (layer = document.createElement('div'));
+    box.setAttribute('aria-hidden', 'true');
+    box.className = 'poodle-leap text-black';
+    document.body.append(box);
+    const d = (dog = createPoodle(box, { height: 92 }));
+    const then = d.begin();
+    const x = clamp(from.left + from.width / 2, 60, innerWidth - 60);
+    d.place(x, Math.min(from.top - 2, innerHeight - 4));
+    d.show(CROUCH, 0);
+
+    await then(wait(0.12));
+    d.show(flying, 0.16);
+    await then(d.slide(x, innerHeight * 0.55, 0.6, easeOut));
+    // Hang there while the page goes by
+    let still = 0;
+    for (let y = scrollY; scrollY > 0 && still < 4; y = scrollY) {
+      await then(wait(0.05));
+      still = scrollY === y ? still + 1 : 0;
+    }
+    const title = document.querySelector('article h2');
+    if (scrollY > 0 || !title) {
+      // Someone stopped the scroll on the way: bow out
+      box.style.opacity = '0';
+      await then(wait(0.3));
+      return leave();
+    }
+    // From here on the dog belongs to the page, not the window
+    box.style.position = 'absolute';
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const spot = range.getBoundingClientRect();
+    d.face(1);
+    await then(d.slide(Math.min(spot.right + 76, innerWidth - 60), spot.bottom - 6, 0.5, ease));
+    d.show(LAND, 0.1);
+    await then(wait(0.14));
+    d.show(sitting, 0.4);
+    await then(wait(2.2));
+    box.style.opacity = '0';
+    await then(d.walk(d.x + 170, gallop, 420));
+    leave();
+  }
+
+  document.querySelectorAll<HTMLElement>('.back-to-top').forEach((button) =>
+    button.addEventListener('click', () => {
+      const from = button.getBoundingClientRect();
+      scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+      if (!calm.matches) leap(from);
+    })
+  );
+</script>
+
+<style is:global>
+  .poodle-leap {
+    position: fixed;
+    inset: 0 0 auto 0;
+    /* Never widens the page, even with a tail over the edge */
+    overflow-x: clip;
+    z-index: 30;
+    pointer-events: none;
+    transition: opacity 350ms ease;
+  }
+</style>

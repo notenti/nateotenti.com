@@ -2,6 +2,7 @@
 import NotedText from '../../components/NotedText.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Lightbox from '../../components/Lightbox.astro';
+import BackToTop from '../../components/BackToTop.astro';
 import PostsDrawer from '../../components/PostsDrawer.astro';
 import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
@@ -95,9 +96,7 @@ const formatDateLong = (date: Date) => {
                     <span>·</span>
                   </>
                 )}
-                <a href="#" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;" class="text-black">
-                  &uarr; <span class="ink-link">back to top</span>
-                </a>
+                <BackToTop />
                 {newerPost && (
                   <>
                     <span>·</span>
