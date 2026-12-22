@@ -1,0 +1,81 @@
+/* The field on the home page. Plain flow layout first (no JavaScript); the
+   .in-field rules take over once the script has laid the field out. */
+:root {
+  --field-ink: #141b31;
+  --field-soft: #141b31c7;
+  --field-paper: #dccd7c;
+}
+#field-scent, #field-dog, #field-wind, #field-map { display: none; }
+
+.stop { color: var(--field-ink); font-size: 17px; line-height: 1.5; letter-spacing: 0; }
+.stop p, .stop ul, .stop dl { margin: 0; }
+.stop .word { margin: 0; font-weight: 750; font-size: 64px; line-height: 1.05; letter-spacing: -0.025em; word-spacing: 0.06em; white-space: nowrap; }
+.stop .lead { font-size: 24px; line-height: 1.3; letter-spacing: -0.02em; }
+.stop .meta, .stop .role { font-weight: 600; }
+.stop .meta { font-variant-numeric: tabular-nums; }
+.stop .smell { font-size: 21px; line-height: 1.25; letter-spacing: -0.02em; text-align: center; }
+.stop .made { text-align: center; }
+.in-field .stop .made { justify-self: center; width: max-content; max-width: 460px; }
+.stop b { font-weight: 700; }
+.stop ul { display: grid; gap: 7px; padding: 0; list-style: none; font-size: 15px; line-height: 1.42; }
+.stop dl { display: grid; gap: 10px; font-size: 15px; line-height: 1.42; }
+.stop dt { font-weight: 700; }
+.stop dd { margin: 0; }
+.stop .links { display: flex; flex-wrap: wrap; gap: 2px 18px; font-weight: 600; }
+.stop a:not(.print), .stop .links button {
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+.stop a:not(.print):hover, .stop .links button:hover { text-decoration-thickness: 3px; }
+.stop .print { display: block; }
+.stop .print img { display: block; width: 100%; height: auto; }
+.stop .print.pixelated img { image-rendering: pixelated; }
+.stop :focus-visible, #field-wind :focus-visible, #field-map:focus-visible { outline: 3px solid var(--field-ink); outline-offset: 4px; }
+
+html:not(.in-field) #field { max-width: 34rem; margin: 0 auto; padding: 3rem 1.25rem; display: grid; gap: 3rem; }
+html:not(.in-field) .stop { display: grid; gap: 0.75rem; }
+html:not(.in-field) .stop .word { font-size: 40px; white-space: normal; }
+html:not(.in-field) .print > img[data-src]:not([src]) { display: none; }
+html:not(.in-field) .stop { color: rgb(var(--ink)); }
+
+/* In the field */
+html.in-field { scrollbar-gutter: auto; }
+.in-field, .in-field body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--field-paper); }
+.in-field.night { --field-ink: #f1ecd2; --field-soft: #f1ecd2cc; --field-paper: #1a2140; }
+.in-field #field-scent, .in-field #field-dog { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+.in-field #field-dog { z-index: 3; pointer-events: none; }
+.in-field #field { position: fixed; inset: 0; z-index: 2; touch-action: none; cursor: crosshair; overflow: clip; }
+.in-field .stop {
+  position: absolute; left: 0; top: 0; width: 460px; transform-origin: 0 0;
+  display: grid; gap: 12px; visibility: hidden; opacity: 0;
+}
+.in-field .stop.on { visibility: visible; }
+.in-field .stop.photo { gap: 14px; }
+/* The word itself is made of scent until the dog is close; then the real type settles over it. */
+.in-field .stop .word { height: 104px; display: flex; align-items: center; opacity: var(--crisp, 0); }
+.in-field .stop .print { opacity: var(--crisp, 0); cursor: zoom-in; }
+.in-field .stop .smell { will-change: transform; white-space: nowrap; justify-self: center; }
+.in-field .stop .how { font-weight: 600; }
+
+.in-field #field-wind { display: block; position: fixed; inset: 0; z-index: 4; pointer-events: none; color: var(--field-ink); }
+.in-field #field-wind button {
+  position: absolute; left: 0; top: 0; padding: 8px 12px; font-size: 16px; line-height: 1.2; letter-spacing: -0.01em;
+  white-space: nowrap; pointer-events: auto; will-change: transform;
+}
+.in-field #field-wind button:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.in-field.map #field-wind button { font-size: 20px; padding: 3px 9px; background: color-mix(in srgb, var(--field-paper) 82%, transparent); }
+.in-field #field-map {
+  display: block; position: fixed; z-index: 5; left: 16px; bottom: 12px; padding: 8px 0; color: var(--field-ink);
+  font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+html.in-field #theme-toggle:not(:hover) { background: none; }
+.in-field #theme-toggle { color: var(--field-ink); z-index: 5; }
+.in-field.map .stop { visibility: hidden; }
+
+#field-print { position: fixed; inset: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; background: #0b0f1d; color: #f1ecd2; cursor: zoom-out; }
+#field-print img { width: 100%; height: calc(100dvh - 56px); object-fit: contain; }
+#field-print p { height: 56px; display: grid; place-items: center; font-size: 17px; }
+
+@media (max-width: 700px) {
+  .in-field #field-wind button { padding: 6px 8px; font-size: 14px; }
+  .in-field.map #field-wind button { font-size: 16px; }
+}

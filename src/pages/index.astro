@@ -1,82 +1,103 @@
 ---
+// The home page is a field, and the visitor is Penuche. Every photo, place and
+// job on the site is a scent on the wind that condenses as the dog gets close.
+// Without JavaScript the same markup reads top to bottom as a normal page.
 import BaseLayout from '../layouts/BaseLayout.astro';
+import NotedText from '../components/NotedText.astro';
+import { getStops } from '../lib/field';
+import '../styles/field.css';
+
+const stops = await getStops();
 ---
 
 <BaseLayout title="Nate Otenti">
-  <main class="min-h-svh flex items-center justify-center px-6 py-16 sm:p-8">
-    <div class="max-w-2xl min-w-0 sm:p-8">
-      <h1 class="text-4xl sm:text-5xl md:text-6xl font-[650] text-black mb-6 tracking-tight">
-        Hi, I'm Nate.
-      </h1>
-      <p class="text-xl sm:text-2xl md:text-3xl text-black mb-10 font-normal tracking-tight">
-        I'm a software engineer working at <a href="https://www.nvidia.com/" class="text-black ink-link underlined">NVIDIA</a>.
+  <canvas id="field-scent" aria-hidden="true"></canvas>
+  <canvas id="field-dog" aria-hidden="true"></canvas>
+
+  <main id="field">
+    <section class="stop home" id="home" data-kind="home" data-ground="home" data-region="home">
+      <h1 class="word" data-word="Hi, I'm Nate.">Hi, I'm Nate.</h1>
+      <p class="lead">
+        I'm a software engineer working at <a href="https://www.nvidia.com/">NVIDIA</a>.
       </p>
-      <p class="text-lg text-black leading-relaxed mb-14 max-w-xl">
+      <p>
         When I'm not flipping bits, I'm usually making pizza, playing disc golf,
         practicing yoga, or working in the garden. I live outside of Boston, MA with my wife and our lovely standard poodle.
       </p>
+      <p class="links">
+        <a href="https://github.com/notenti" target="_blank" rel="noopener noreferrer">github</a>
+        <a href="https://www.linkedin.com/in/nathan-otenti/" target="_blank" rel="noopener noreferrer">linkedin</a>
+        <button id="copy-email" type="button" data-email="otenti.nate@gmail.com" aria-live="polite">email</button>
+        <a href="/resume">resume</a>
+        <a href="/things">things</a>
+        <a href="/life">life</a>
+      </p>
+      <p class="how">The poodle is Penuche. Scroll and follow that nose.</p>
+    </section>
 
-      <div class="w-full sm:w-fit relative">
-        <nav id="nav-bar" class="flex whitespace-nowrap gap-x-[clamp(0.375rem,calc((100vw-19rem)/5),1.5rem)] sm:gap-8 text-sm font-medium">
-          <a href="https://github.com/notenti" target="_blank" rel="noopener noreferrer" class="text-black inline-flex items-center gap-1 py-2 -my-2">
-            <span class="ink-link">github</span>
-            <svg class="hidden sm:block w-2 h-2 text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 8L8 2M8 2H3.5M8 2v4.5" />
-            </svg>
-          </a>
-          <a href="https://www.linkedin.com/in/nathan-otenti/" target="_blank" rel="noopener noreferrer" class="text-black inline-flex items-center gap-1 py-2 -my-2">
-            <span class="ink-link">linkedin</span>
-            <svg class="hidden sm:block w-2 h-2 text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 8L8 2M8 2H3.5M8 2v4.5" />
-            </svg>
-          </a>
-          <button
-            id="copy-email"
-            class="text-black relative cursor-pointer inline-flex items-center gap-1 py-2 -my-2"
-            data-email="otenti.nate@gmail.com"
-          >
-            <span class="ink-link">email</span>
-            <svg class="hidden sm:block w-2 h-2 text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="6" height="6" rx="0.5" />
-              <path d="M3 7H1.5a.5.5 0 01-.5-.5V1.5a.5.5 0 01.5-.5H6a.5.5 0 01.5.5V3" />
-            </svg>
-            <span
-              id="copy-toast"
-              class="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-1 text-xs rounded bg-black text-white whitespace-nowrap opacity-0 pointer-events-none transition-all duration-150 translate-y-1"
+    {stops.map((stop) => (
+      <section
+        class:list={['stop', stop.kind]}
+        id={stop.id}
+        data-kind={stop.kind}
+        data-ground={stop.ground}
+        data-region={'region' in stop ? stop.region : undefined}
+      >
+        {stop.kind === 'photo' && (
+          <>
+            <a
+              class:list={['print', stop.pixelated && 'pixelated']}
+              href={stop.thing?.url ?? stop.full}
+              target={stop.thing ? '_blank' : undefined}
+              rel={stop.thing ? 'noopener noreferrer' : undefined}
+              data-scent={stop.scent}
+              data-ratio={stop.width / stop.height}
+              data-photo={stop.thing ? undefined : ''}
+              aria-label={stop.thing?.name ?? (stop.alt || (stop.smell ? `Photo. Penuche smells: ${stop.smell}` : 'Photo'))}
             >
-              copied!
-            </span>
-          </button>
-          <a href="/resume" class="text-black py-2 -my-2"><span class="ink-link">resume</span></a>
-          <a href="/things" class="text-black py-2 -my-2"><span class="ink-link">things</span></a>
-          <a href="/life" class="text-black py-2 -my-2"><span class="ink-link">life</span></a>
-        </nav>
-      </div>
-    </div>
+              <img data-src={stop.src} alt="" width={stop.width} height={stop.height} decoding="async" />
+              <noscript><img src={stop.src} alt={stop.alt} width={stop.width} height={stop.height} loading="lazy" /></noscript>
+            </a>
+            {stop.smell && <p class="smell">{stop.smell}</p>}
+            {stop.thing && <p class="made"><b>{stop.thing.name}</b> {stop.thing.blurb}</p>}
+          </>
+        )}
+        {stop.kind === 'place' && (
+          <>
+            <h2 class="word" data-word={stop.title}>{stop.title}</h2>
+            {stop.meta && (
+              <p class="meta">
+                {stop.metaHref ? <a href={stop.metaHref} target="_blank" rel="noopener noreferrer">{stop.meta}</a> : stop.meta}
+              </p>
+            )}
+            {stop.text && <p><NotedText text={stop.text} /></p>}
+            {stop.more && <p class="links"><a href={stop.more.href}>{stop.more.label}</a></p>}
+          </>
+        )}
+        {stop.kind === 'job' && (
+          <>
+            <h2 class="word" data-word={stop.title}>{stop.title}</h2>
+            <p class="meta">{stop.when}</p>
+            <p class="role">{stop.role}</p>
+            <ul>{stop.bullets.map((b) => <li set:html={b} />)}</ul>
+          </>
+        )}
+        {stop.kind === 'list' && (
+          <>
+            <h2 class="word" data-word={stop.title}>{stop.title}</h2>
+            <dl>{stop.rows.map((r) => <div><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>
+            {stop.id === 'toolkit' && <p class="links"><a href="/resume">resume as a page</a><a href="/resume.pdf">as a PDF</a></p>}
+          </>
+        )}
+      </section>
+    ))}
   </main>
 
-<script>
-  // Copy the email address and say so.
-  const btn = document.getElementById('copy-email') as HTMLButtonElement;
-  const toast = document.getElementById('copy-toast') as HTMLSpanElement;
-  let toastTimer = 0;
-  const show = (text: string, ms: number) => {
-    toast.textContent = text;
-    toast.style.opacity = '1';
-    toast.style.transform = 'translateX(-50%) translateY(0)';
-    clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(-50%) translateY(0.25rem)';
-    }, ms);
-  };
-  btn.addEventListener('click', () => {
-    const email = btn.dataset.email!;
-    // If the clipboard is refused (some in-app browsers), show the address instead.
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(email))
-      .then(() => show('copied!', 1500), () => show(email, 5000));
-  });
-</script>
+  <nav id="field-wind" aria-label="Places in the field"></nav>
+  <button id="field-map" type="button" aria-pressed="false">see the whole field</button>
+  <dialog id="field-print" aria-label="Photo"><img alt="" /><p></p></dialog>
 
+  <script>
+    import '../scripts/field/main';
+  </script>
 </BaseLayout>

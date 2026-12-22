@@ -19,12 +19,22 @@ npm run preview  # Preview production build locally
 ### Frontend (Astro + Tailwind + MDX)
 
 - **Pages**: `src/pages/` - Astro pages with file-based routing
-  - `index.astro` - Home page
+  - `index.astro` - Home page: the field (see below)
   - `life/index.astro` - Album listing (auto-discovers albums from content collection)
   - `life/[slug].astro` - Dynamic album detail pages
 - **Components**: `src/components/` - Reusable Astro components
 - **Content**: `src/content/albums/` - MDX files defining photo albums
 - **Layouts**: `src/layouts/` - Page layouts (BaseLayout, AlbumLayout)
+
+### The Field (home page)
+
+The home page is a field seen from above, and the visitor is Penuche, the poodle. Every photo, place, job and thing is a cloud of particles on the wind that condenses into the real thing as the dog gets close. The other pages are still plain pages.
+
+- `src/lib/field.ts` collects the stops at build time. **Nothing is written twice**: albums come from the content collection, jobs from the markup of `resume.astro` (the build fails if it can't read it), things from `src/data/things.ts`. New albums join by themselves
+- `src/data/smells.ts` - Penuche's caption for each photo, keyed by file name. Optional; `grounds` in `field.ts` sets the ground color under a new place
+- `src/scripts/field/` - `main.ts` (layout, movement, camera), `gl.ts` (WebGL2 ground and particles), `dog.ts` (the poodle)
+- Colors in the field are what a dog sees: blues and yellows. Full color only arrives with the finished photo
+- Works with keyboard, wheel, drag and tap. Reduced motion stops the wind and cuts between stops. Without JavaScript or WebGL2 the same markup is a plain page
 
 ### Album System (MDX)
 
