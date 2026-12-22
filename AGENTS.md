@@ -78,6 +78,10 @@ We started our trip on Oʻahu, exploring the North Shore...
 - Adds vertical margin for breathing room between images
 - Use for narrative text within albums
 
+### The poodle
+
+`src/scripts/poodle.js` is a small jointed SVG puppet of the family dog, drawn in ink on paper so it follows the theme. `createPoodle(host, { height })` gives a dog you can direct (`walk`, `show`, `slide`, `still`, `rest`). It appears in the theme toggle (`poodle-toggle.js`), the 404 page, the home page (the words "our lovely standard poodle", and with an envelope when the email is copied) and `BackToTop.astro`. Every use must go still after a few seconds and respect reduced motion.
+
 ### Album Schema (`src/content/config.ts`)
 
 ```typescript

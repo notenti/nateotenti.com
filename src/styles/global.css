@@ -92,11 +92,13 @@
 
 /* Theme toggle: the dog is drawn in the page's ink on the page's paper. */
 #theme-toggle {
-  --poodle-paper: rgb(var(--paper));
   border-radius: 1rem;
   transition: transform 120ms ease;
 }
 #theme-toggle:hover { background-color: rgb(var(--paper) / 0.85); }
+/* While the dog is visiting elsewhere on the page, its corner is empty. */
+#theme-toggle [data-dog] { transition: opacity 200ms ease; }
+[data-poodle-out] #theme-toggle [data-dog] { opacity: 0; }
 
 /* The palette fades while the sun goes down. Registering the two main colors as
    numbers is what lets the browser blend them. */

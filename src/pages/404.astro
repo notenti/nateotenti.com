@@ -5,9 +5,65 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 <BaseLayout title="Not Found - Nate Otenti">
   <main class="min-h-svh flex items-center justify-center px-6 py-16">
     <div class="text-center">
+      <!-- The poodle looks for the page along this line -->
+      <div id="search-party" class="search-party relative mx-auto mb-8 h-32 w-[min(34rem,calc(100vw-3rem))] overflow-hidden" aria-hidden="true">
+        <div class="absolute inset-x-0 bottom-0 h-px bg-black"></div>
+      </div>
       <h1 class="text-6xl md:text-8xl font-[650] text-black mb-4 tracking-tight">404</h1>
       <p class="text-xl tracking-tight text-black mb-8">This page doesn't exist.</p>
       <a href="/" class="text-sm font-medium text-black ink-link">&larr; back home</a>
     </div>
   </main>
 </BaseLayout>
+
+<style>
+  /* Both ends fade out, so the dog walks in from nowhere */
+  .search-party {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+</style>
+
+<script>
+  import { SIT, calm, createPoodle, sitting, sniff, trot, wait } from '../scripts/poodle.js';
+
+  const stage = document.getElementById('search-party')!;
+  const dog = createPoodle(stage, { height: 104 });
+  const middle = () => stage.clientWidth / 2;
+  const nose = (t: number) => ({ ...sniff(0), nk: -50 + 3 * Math.sin(t * 14), hd: 36 + 5 * Math.sin(t * 14 + 1) });
+  const puzzled = (tilt: number) => (t: number) => ({ ...sitting(t), turn: 1, tilt, ear: tilt / 4, tail: 40, curl: 3 });
+
+  const ask = async (then: ReturnType<typeof dog.begin>) => {
+    for (const tilt of [-20, 18, -20]) {
+      dog.show(puzzled(tilt), 0.28);
+      await then(wait(1.5));
+    }
+    await then(wait(4));
+    dog.rest();
+  };
+
+  async function search() {
+    const then = dog.begin();
+    const reach = Math.min(150, middle() * 0.5);
+    dog.place(-90, 0, 1);
+    await then(dog.walk(middle() + reach, sniff, 170));
+    dog.show(nose, 0.15);
+    await then(wait(0.7));
+    await then(dog.walk(middle() - reach * 0.6, sniff, 170));
+    dog.show(nose, 0.15);
+    await then(wait(0.8));
+    // Nothing here. Back to the middle to break the news.
+    await then(dog.walk(middle(), trot, 150));
+    dog.show(sitting, 0.45);
+    await then(wait(0.7));
+    await ask(then);
+  }
+
+  if (calm.matches) {
+    dog.place(middle());
+    dog.still({ ...SIT, turn: 1, tilt: -18, ear: -5 });
+  } else {
+    search();
+    stage.addEventListener('click', search);
+  }
+</script>
