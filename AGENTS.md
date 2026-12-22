@@ -107,6 +107,7 @@ rclone sync ./photos r2:nateotenti-images/albums/album-name/
 - Tailwind with custom theme in `tailwind.config.mjs`
 - Font: Allo for everything (self-hosted in `public/fonts/`, OFL). Hierarchy comes from weight and size: display titles 650, post and section titles 600, nav and labels 500, body and dates 400 (dates use `tabular-nums`). Tracking: tight (-0.025em, `tracking-tight`) on anything 20px and up, normal below. Bold inside prose is 600
 - Palette: monochrome neutral greys; `accent` is ink (#171717)
+- Icons are inline SVGs drawn to match Allo's soft terminals: round caps and joins, curved corners, no pointed tips. The home page links carry no icons
 - Mobile-first responsive design
 
 ## Git Workflow
