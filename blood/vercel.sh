@@ -9,14 +9,22 @@ if [ "${VERCEL_ENV:-}" = production ]; then
 fi
 
 version=0.0.22
-# Blood needs Clang 16 or newer. Vercel's image names its packages by version.
-for v in 20 19 18 17; do
-  if dnf install -y -q "clang$v" "lld$v"; then
-    BLOOD_CC=$(command -v "clang-$v" || command -v clang)
-    export BLOOD_CC
+# Blood needs Clang 16 or newer, and finds `clang` and `ld.lld` by those names. Amazon Linux, which
+# Vercel builds on, adds a version to both the packages and the programs, so link the plain names.
+tools=$(mktemp -d)
+for v in 20 19 18; do
+  if dnf install -y "clang$v" "lld$v"; then
+    for name in clang clang++ lld ld.lld wasm-ld llvm-ar; do
+      for file in "/usr/lib64/llvm$v/bin/$name" "/usr/bin/$name-$v"; do
+        if [ -x "$file" ]; then ln -sf "$file" "$tools/$name"; break; fi
+      done
+    done
     break
   fi
 done
+export PATH="$tools:$PATH"
+clang --version
+ld.lld --version
 
 curl -fsSLo /tmp/install-blood.sh "https://raw.githubusercontent.com/anomalyco/blood/v$version/tools/install/install.sh"
 sh /tmp/install-blood.sh --version "$version"
