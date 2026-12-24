@@ -90,13 +90,21 @@
   --neutral-950: 250 250 250;
 }
 
-/* Theme toggle icon: the moon offers dark, the sun offers light. */
-.theme-icon-sun { display: none; }
-:root[data-theme='dark'] .theme-icon-sun { display: block; }
-:root[data-theme='dark'] .theme-icon-moon { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .theme-icon-sun { display: block; }
-  :root:not([data-theme='light']) .theme-icon-moon { display: none; }
+/* Theme toggle: the dog is drawn in the page's ink on the page's paper. */
+#theme-toggle {
+  --poodle-paper: rgb(var(--paper));
+  border-radius: 1rem;
+  transition: transform 120ms ease;
+}
+#theme-toggle:hover { background-color: rgb(var(--paper) / 0.85); }
+
+/* The palette fades while the sun goes down. Registering the two main colors as
+   numbers is what lets the browser blend them. */
+@property --paper { syntax: '<number>+'; inherits: true; initial-value: 255 255 255; }
+@property --ink { syntax: '<number>+'; inherits: true; initial-value: 0 0 0; }
+.theme-fade { transition: --paper 700ms ease, --ink 700ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-fade { transition: none; }
 }
 
 /* Links: a 1px rule draws in from the left on hover and leaves to the right.
