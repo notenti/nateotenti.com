@@ -94,6 +94,10 @@ We started our trip on Oʻahu, exploring the North Shore...
 
 `src/pages/og/[...path].png.ts` renders 1200×630 share cards at build time with satori + resvg: `/og/index.png` (home, the fallback), `/og/life.png`, and `/og/life/<slug>.png` (title, date, location, cover photo). Pages pass theirs to `BaseLayout` via `image`. Satori can't read woff2 or variable fonts, so `src/assets/og/` holds static Allo instances (400, 500, 650; opsz 32).
 
+### Sound
+
+The microphone button (`SoundToggle.astro`, on every page but the resume; `sound={false}` on `BaseLayout` drops it) lets the text react to sound through Allo's weight axis: the h1 is a spectrum, and loudness ripples through the rest from the button outward. Stereo sound comes in from its own side. Dropping an audio file on the page plays it in place of the microphone. `src/scripts/sound.ts` loads on first press and draws letter copies over the real text, so nothing reflows. Audio is only measured in the browser, never recorded or sent. `getUserMedia` needs https or localhost.
+
 ### Image Hosting
 
 Images are hosted on Cloudflare R2 at `images.nateotenti.com`. Upload images using rclone:

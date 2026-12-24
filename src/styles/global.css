@@ -125,8 +125,34 @@ button:hover .ink-link {
 
 /* The fixed corner icons sit on a paper disc, so scrolling text and photos
    don't run through them. */
-:is(#theme-toggle, #resume-pdf):not(:hover) {
+:is(#theme-toggle, #sound-toggle, #resume-pdf):not(:hover) {
   background-color: rgb(var(--paper) / 0.85);
+}
+
+/* Type that reacts to sound (src/scripts/sound.ts). While listening, the real text
+   goes transparent (but keeps its color, so underlines stay) and the layer draws
+   each letter over it. The first rule stops the transparency being inherited. */
+:root:has(> body > .sound-layer) main * { -webkit-text-fill-color: currentColor; }
+:root:has(> body > .sound-layer) main [data-voiced] { -webkit-text-fill-color: transparent; }
+body:has(> .sound-layer) { position: relative; }
+.sound-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+  line-height: normal;
+}
+.sound-layer span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: pre;
+  contain: layout style;
+}
+@media print {
+  .sound-layer { display: none; }
+  :root:has(> body > .sound-layer) main [data-voiced] { -webkit-text-fill-color: currentColor; }
 }
 
 /* Keyboard focus in ink, not the browser's blue or orange. */
