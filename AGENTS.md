@@ -110,6 +110,10 @@ rclone sync ./photos r2:nateotenti-images/albums/album-name/
 - Icons are inline SVGs drawn to match Allo's soft terminals: round caps and joins, curved corners, no pointed tips. The home page links carry no icons
 - Mobile-first responsive design
 
+### Blood Version (experiment)
+
+`blood/` generates the same site with a program written in the Blood language; see `blood/README.md`. Vercel previews build it, production builds Astro (`blood/vercel.sh`). It reads the posts from `src/content/life/`, but page text is written out again in `blood/*.blood`, so a wording change on the home, things or resume page has to be made in both.
+
 ## Git Workflow
 
 Do not commit directly to master. Create a feature branch and merge via PR.

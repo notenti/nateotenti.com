@@ -1,0 +1,127 @@
+/// Share cards: the 1200x630 pictures that links to the site show in messages and feeds.
+namespace site
+
+const CARD_W: u32 = 1200
+const CARD_H: u32 = 630
+/// The width of the photo on a post's card.
+const COVER_W: u32 = 520
+
+/// Allo at the three weights the cards use.
+pub struct Fonts {
+    pub regular: Font
+    pub medium: Font
+    pub bold: Font
+}
+
+pub fn load_fonts(dir: str) -> Fonts needs { std.sys.Fs } fails { std.sys.IoError, Problem } {
+    Fonts {
+        regular: Font.parse(std.sys.Fs.read("$dir/Allo-400.ttf")?)?,
+        medium: Font.parse(std.sys.Fs.read("$dir/Allo-500.ttf")?)?,
+        bold: Font.parse(std.sys.Fs.read("$dir/Allo-650.ttf")?)?,
+    }
+}
+
+/// The N monogram from the favicon.
+const MONOGRAM: str = "M10.81 23.5Q10.26 23.5 10.04 23.28Q9.82 23.07 9.82 22.51L9.82 9.49Q9.82 9.12 9.92 8.91Q10.02 8.69 10.23 8.6Q10.45 8.5 10.81 8.5L12.02 8.5Q12.51 8.5 12.74 8.63Q12.96 8.75 13.23 9.16L17.86 16.55Q18.07 16.9 18.51 17.64Q18.94 18.39 19.38 19.09Q19.37 18.6 19.36 18.1Q19.36 17.6 19.35 17.15Q19.35 16.7 19.35 16.38L19.35 9.49Q19.35 8.93 19.56 8.72Q19.78 8.5 20.32 8.5L21.2 8.5Q21.74 8.5 21.96 8.72Q22.18 8.93 22.18 9.49L22.18 22.51Q22.18 22.88 22.09 23.09Q21.99 23.31 21.77 23.4Q21.55 23.5 21.2 23.5L19.97 23.5Q19.48 23.5 19.26 23.37Q19.04 23.25 18.77 22.84L14.63 16.24Q14.46 15.98 14.15 15.47Q13.84 14.96 13.44 14.29Q13.05 13.62 12.61 12.89Q12.64 13.86 12.65 14.72Q12.65 15.59 12.65 16.18Q12.65 16.19 12.65 16.2Q12.65 16.21 12.65 16.22L12.65 22.51Q12.65 23.07 12.44 23.28Q12.22 23.5 11.68 23.5Z"
+
+/// One style of text on a card. `leading` is the line height as a share of the size.
+@derive(Copy)
+priv struct Type { size: f64, tracking: f64, leading: f64 }
+
+/// Break `text` into lines no wider than `width`.
+pub fn wrap(f: Font, text: str, size: f64, spacing: f64, width: f64) -> Vec<str> {
+    let lines: Vec<str> = []
+    let line = ""
+    for word in text.split(" ") {
+        let longer = if line.is_empty() { word.clone() } else { "$line $word" }
+        if !line.is_empty() && text_width(f, longer, size, spacing) > width {
+            lines.push(line.clone())
+            line = word.clone()
+        } else {
+            line = longer.clone()
+        }
+    }
+    lines.push(line)
+    lines
+}
+
+/// Add wrapped text whose first line's box starts at `top`; returns where the last one ends.
+priv fn set_text(f: Font, text: str, t: Type, top: f64, width: f64, mut d: str) -> f64 {
+    let y = top
+    for line in wrap(f, text, t.size, t.size * t.tracking, width) {
+        // Allo's ascent and descent are 0.969 and 0.241 of its size; the box is centered on them.
+        let baseline = y + t.size * ((t.leading - 1.21) / 2.0 + 0.969)
+        d.push(text_path(f, line, 80.0, baseline, t.size, t.size * t.tracking))
+        y += t.size * t.leading
+    }
+    y
+}
+
+/// Everything on a card but its photo. A card without a photo has the monogram in the corner.
+priv fn card_svg(fonts: Fonts, title: str, title_type: Type, line: str, line_type: Type, gap: f64, footer: str, photo: bool) -> str {
+    let width = if photo { 520.0 } else { 1040.0 }
+    let d = ""
+    let end = set_text(fonts.bold, title, title_type, 120.0, width, mut d)
+    let _ = set_text(fonts.regular, line, line_type, end + gap, std.f64.min(width, 820.0), mut d)
+    d.push(text_path(fonts.medium, footer, 80.0, 543.7, 26.0, -0.26))
+    let logo = if photo { "" } else {
+        "<g transform=\"translate(1056 490) scale(2)\"><rect width=\"32\" height=\"32\" rx=\"7\" fill=\"#171717\"/><path d=\"$MONOGRAM\" fill=\"#ffffff\"/></g>"
+    }
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$CARD_W\" height=\"$CARD_H\" viewBox=\"0 0 $CARD_W $CARD_H\"><rect width=\"$CARD_W\" height=\"$CARD_H\" fill=\"#ffffff\"/><path d=\"$d\" fill=\"#171717\"/>$logo</svg>"
+}
+
+priv fn draw(doc: str) -> image.Image fails { Problem } {
+    let s = svg.render(std.bytes.of_str(doc), CARD_W.to_u64(), CARD_H.to_u64()) catch { e => fail Problem { what: "couldn't draw a share card: $e" } }
+    image.Image { w: CARD_W, h: CARD_H, pixels: s.pixels.clone() }
+}
+
+/// Fill the right of a card with a photo, cropped to its middle.
+priv fn place_cover(mut card: image.Image, photo: image.Image) fails { image.Error } {
+    let by_height = photo.w.to_u64() * CARD_H.to_u64() / photo.h.to_u64()
+    let (w, h) = if by_height >= COVER_W.to_u64() {
+        (by_height, CARD_H.to_u64())
+    } else {
+        (COVER_W.to_u64(), photo.h.to_u64() * COVER_W.to_u64() / photo.w.to_u64())
+    }
+    let fitted = image.resample(photo, w.to_u32(), h.to_u32(), .Lanczos)?
+    let left = (w - COVER_W.to_u64()) / 2
+    let top = (h - CARD_H.to_u64()) / 2
+    let start = (CARD_W - COVER_W).to_u64()
+    for y in 0..CARD_H.to_u64() {
+        for i in 0..COVER_W.to_u64() * 4 {
+            card.pixels[(y * CARD_W.to_u64() + start) * 4 + i] = fitted.pixels[((y + top) * w + left) * 4 + i]
+        }
+    }
+}
+
+const BIG: Type = Type { size: 104.0, tracking: -0.035, leading: 1.0 }
+const LINE: Type = Type { size: 48.0, tracking: -0.02, leading: 1.2 }
+
+pub fn home_card(fonts: Fonts) -> Vec<u8> fails { Problem, image.Error } {
+    image.png_encode(draw(card_svg(fonts, "Hi, I'm Nate.", BIG, "I'm a software engineer working at NVIDIA.", LINE, 32.0, "nateotenti.com", false))?)?
+}
+
+pub fn life_card(fonts: Fonts) -> Vec<u8> fails { Problem, image.Error } {
+    image.png_encode(draw(card_svg(fonts, "Life", BIG, "Photos and thoughts.", LINE, 32.0, "nateotenti.com", false))?)?
+}
+
+/// `cover` is a copy of the cover photo as a JPEG, empty when the post has none.
+pub fn post_card(fonts: Fonts, p: Post, cover: Vec<u8>) -> Vec<u8> fails { Problem, image.Error } {
+    let letters: u64 = 0
+    for _ in p.title.chars() { letters += 1 }
+    let size = if letters > 14 { 76.0 } else { 92.0 }
+    let line = "${long_date(p.date)} · ${p.location}"
+    let doc = card_svg(
+        fonts,
+        p.title,
+        Type { size, tracking: -0.035, leading: 1.02 },
+        line,
+        Type { size: 34.0, tracking: -0.01, leading: 1.21 },
+        28.0,
+        "nateotenti.com/life",
+        !cover.is_empty(),
+    )
+    let card = draw(doc)?
+    if !cover.is_empty() { place_cover(mut card, image.decode(cover, image.Caps.default())?)? }
+    image.png_encode(card)?
+}

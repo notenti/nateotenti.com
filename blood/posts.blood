@@ -1,0 +1,198 @@
+/// Reads the posts in `src/content/life/*.mdx`: the fields at the top, then the tags they use.
+namespace site
+
+pub struct Post {
+    pub slug: str
+    pub title: str
+    /// `YYYY-MM-DD`, so posts sort by comparing text.
+    pub date: str
+    pub location: str
+    pub intro: str
+    /// The cover photo's address, empty for a post with no photos.
+    pub cover: str
+    pub draft: bool
+    pub blocks: Vec<Block>
+}
+
+/// One `<Photo>`.
+pub struct Shot {
+    pub url: str
+    pub aspect: str = "auto"
+    pub alt: str = ""
+    pub caption: str = ""
+    pub comment: str = ""
+}
+
+/// A post's body, in order.
+pub enum Block {
+    /// `<PhotoRow>`, or a `<Photo>` on its own (`row` is false).
+    Photos { shots: Vec<Shot>, row: bool }
+    /// `<Heading>`.
+    Heading { title: str, location: str, href: str, note: str }
+    /// `<Text>`, as Markdown.
+    Prose(str)
+}
+
+const MONTHS: [str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+priv fn month_name(date: str) -> str {
+    let m = std.num.parse_u64(date[5..7]) ?? 1
+    MONTHS[m - 1].clone()
+}
+
+/// "2026-07-02" as "July 2026".
+pub fn long_date(date: str) -> str { "${month_name(date)} ${date[..4]}" }
+
+/// "2026-07-02" as "Jul 2026".
+pub fn short_date(date: str) -> str { "${month_name(date)[..3]} ${date[..4]}" }
+
+/// The value of `key: value` in a post's front matter, or "".
+priv fn field(front: str, key: str) -> str {
+    for line in front.lines() {
+        if line.starts_with("$key: ") { return line[key.len() + 2..].trim() }
+    }
+    ""
+}
+
+/// An attribute of a tag: `name="text"` or `name={`${BASE}/file.jpg`}`. "" when it isn't there.
+priv fn attr(tag: str, name: str, base: str) -> str {
+    let quoted = " $name=\""
+    let at = tag.find(quoted) ?? tag.len()
+    if at < tag.len() {
+        let rest = tag[at + quoted.len()..]
+        return rest[..rest.find("\"") ?? rest.len()].clone()
+    }
+    let braced = " $name={`"
+    let from = tag.find(braced) ?? tag.len()
+    if from == tag.len() { return "" }
+    let rest = tag[from + braced.len()..]
+    let path = rest[..rest.find("`") ?? rest.len()].clone()
+    path.replace("$${BASE}", base)
+}
+
+/// Where the tag that opens at `from` ends (just past its `>`), skipping any `>` inside quotes.
+priv fn tag_end(s: str, from: u64) -> u64 {
+    let quoted = false
+    let i = from
+    while i < s.len() {
+        let c = s.byte(i)
+        if c == '"' { quoted = !quoted }
+        if c == '>' && !quoted { return i + 1 }
+        i += 1
+    }
+    s.len()
+}
+
+priv fn read_shot(tag: str, base: str) -> Shot {
+    let aspect = attr(tag, "aspect", base)
+    Shot {
+        url: attr(tag, "src", base),
+        aspect: if aspect.is_empty() { "auto" } else { aspect },
+        alt: attr(tag, "alt", base),
+        caption: attr(tag, "caption", base),
+        comment: attr(tag, "comment", base),
+    }
+}
+
+/// Read a post. Anything it doesn't know stops the build rather than vanishing from the page.
+pub fn parse_post(slug: str, source: str) -> Post fails { Problem } {
+    let text = source.replace("\r\n", "\n")
+    let parts_end = if text.starts_with("---\n") { text.find_from("\n---\n", 3) ?? 0 } else { 0 }
+    if parts_end == 0 { fail Problem { what: "$slug.mdx: it should start with fields between --- lines" } }
+    let front = text[4..parts_end].clone()
+    let body = text[parts_end + 5..].clone()
+
+    let date = field(front, "date")
+    let _ = std.time.parse_date(date) catch { _ => fail Problem { what: "$slug.mdx: the date should look like 2026-01-18" } }
+
+    // The code at the top only matters for where the photos live.
+    let base = ""
+    let tags = ""
+    for line in body.lines() {
+        if line.starts_with("export const BASE = '") {
+            base = line.replace("export const BASE = '", "").replace("';", "").trim()
+        } else if !line.starts_with("import ") {
+            tags.push(line)
+            tags.push("\n")
+        }
+    }
+
+    let blocks: Vec<Block> = []
+    let row: Vec<Shot> = []
+    let in_row = false
+    let i: u64 = 0
+    while i < tags.len() {
+        let open = tags.find_from("<", i) ?? tags.len()
+        let stray = tags[i..open].trim()
+        if !stray.is_empty() { fail Problem { what: "$slug.mdx: text outside a tag: $stray" } }
+        if open == tags.len() { break }
+        let end = tag_end(tags, open)
+        let tag = tags[open..end].clone()
+        i = end
+        if tag.starts_with("<PhotoRow") {
+            if tag != "<PhotoRow>" { fail Problem { what: "$slug.mdx: <PhotoRow> takes no options here: $tag" } }
+            in_row = true
+        } else if tag.starts_with("</PhotoRow") {
+            blocks.push(.Photos { shots: std.mem.take(mut row), row: true })
+            in_row = false
+        } else if tag.starts_with("<Photo") {
+            let shot = read_shot(tag, base)
+            if shot.url.is_empty() { fail Problem { what: "$slug.mdx: a photo has no src" } }
+            if in_row { row.push(move shot) } else { blocks.push(.Photos { shots: [move shot], row: false }) }
+        } else if tag.starts_with("<Heading") || tag.starts_with("<Text") {
+            let closing = if tag.starts_with("<Text") { "</Text>" } else { "</Heading>" }
+            let close = tags.find_from(closing, end) ?? tags.len()
+            if close == tags.len() { fail Problem { what: "$slug.mdx: a tag is never closed: $tag" } }
+            let inner = tags[end..close].trim()
+            i = close + closing.len()
+            if tag.starts_with("<Text") {
+                if inner.contains("<") { fail Problem { what: "$slug.mdx: <Text> can't hold other tags here" } }
+                blocks.push(.Prose(inner))
+            } else {
+                blocks.push(.Heading {
+                    title: inner,
+                    location: attr(tag, "location", base),
+                    href: attr(tag, "href", base),
+                    note: attr(tag, "subtext", base),
+                })
+            }
+        } else {
+            fail Problem { what: "$slug.mdx: I don't know the tag $tag" }
+        }
+    }
+    Post {
+        slug: slug.clone(),
+        title: field(front, "title"),
+        date,
+        location: field(front, "location"),
+        intro: field(front, "intro"),
+        cover: field(front, "cover"),
+        draft: field(front, "draft") == "true",
+        blocks,
+    }
+}
+
+/// Every photo a post needs: its cover, then the ones in its body.
+pub fn post_photos(p: Post) -> Vec<str> {
+    let out: Vec<str> = []
+    if !p.cover.is_empty() { out.push(p.cover.clone()) }
+    for b in p.blocks {
+        if b is .Photos { shots, .. } {
+            for s in shots { out.push(s.url.clone()) }
+        }
+    }
+    out
+}
+
+/// All published posts, newest first.
+pub fn read_posts(dir: str) -> Vec<Post> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Problem } {
+    let posts: Vec<Post> = []
+    for entry in std.sys.Fs.list(dir)? {
+        if entry.name.ends_with(".mdx") {
+            let post = parse_post(entry.name.replace(".mdx", ""), std.sys.Fs.read_text("$dir/${entry.name}")?)?
+            if !post.draft { posts.push(move post) }
+        }
+    }
+    posts.sort_by { a, b => b.date.cmp(a.date) }
+    posts
+}

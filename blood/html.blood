@@ -1,0 +1,164 @@
+/// The parts every page shares: escaping, the document shell, icons and Nate's notes.
+namespace site
+
+const SITE_URL: str = "https://www.nateotenti.com"
+
+/// Text made safe for HTML content and double-quoted attributes.
+pub fn esc(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+/// What a page says about itself in its `<head>`.
+pub struct Meta {
+    pub title: str
+    pub path: str
+    pub description: str = "Software engineer, bar pie enthusiast, and poodle dad. Boston, MA."
+    /// The share card; anything without its own gets the home card.
+    pub card: str = "/og/index.png"
+    /// Extra `<head>` HTML.
+    pub head: str = ""
+}
+
+/// Wrap a page's body in the whole document.
+pub fn shell(m: Meta, body: str) -> str {
+    let title = esc(m.title)
+    let description = esc(m.description)
+    let url = "$SITE_URL${m.path}"
+    let card = "$SITE_URL${m.card}"
+    """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="$description">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="$url">
+    <meta property="og:title" content="$title">
+    <meta property="og:description" content="$description">
+    <meta property="og:image" content="$card">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="$title">
+    <meta name="twitter:description" content="$description">
+    <meta name="twitter:image" content="$card">
+    <meta name="generator" content="Blood 0.0.22">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preload" href="/fonts/AlloLatin.woff2" as="font" type="font/woff2" crossorigin>
+    <title>$title</title>
+    <script>
+    // Apply a pinned theme before first paint so there's no flash.
+    try {
+      const t = localStorage.getItem('theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch {}
+    </script>
+    <link rel="stylesheet" href="/site.css">
+    ${m.head}
+    </head>
+    <body class="min-h-svh">
+    $body
+    ${theme_toggle()}
+    <script type="module" src="/site.js"></script>
+    </body>
+    </html>
+
+    """
+}
+
+/// The fixed button that flips between light and dark: a sun in dark mode, a moon in light.
+priv fn theme_toggle() -> str {
+    """
+    <button id="theme-toggle" type="button" class="fixed bottom-4 right-4 z-40 p-2 rounded-full text-black press" aria-label="Toggle dark mode">
+    <svg class="theme-icon-sun w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    <svg class="theme-icon-moon w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 14.4A9 9 0 1 1 9.6 3.6c.75-.25 1.3.65 1 1.3A7 7 0 0 0 19.1 13.4c.65-.3 1.55.25 1.3 1z"/></svg>
+    </button>
+    """
+}
+
+/// The small arrow after a link that leaves the site.
+pub fn out_arrow() -> str {
+    r#"<svg class="w-[9px] h-[9px] text-neutral-400" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 7.8L7.4 2.6M3.7 2.2h2.7q1.4 0 1.4 1.4v2.7"/></svg>"#
+}
+
+/// How a note is opened: by a phrase in the text, a marker beside a heading or one on a photo.
+@derive(Copy, Eq)
+pub enum NoteKind {
+    Phrase
+    Marker
+    OnPhoto
+}
+
+/// A note from Nate that folds out over the content like a comment in a doc. `id` must be unique on
+/// the page and `phrase` is HTML.
+pub fn note_html(id: str, note: str, kind: NoteKind, phrase: str = "") -> str {
+    let side = if kind == .Phrase { "left-0" } else { "right-0" }
+    let place = match kind {
+        .Phrase => "relative inline"
+        .Marker => "inline-block relative ml-auto mt-0.5 flex-shrink-0"
+        .OnPhoto => "inline-block absolute right-2 top-2 z-10"
+    }
+    let look = if kind == .OnPhoto {
+        "border-transparent bg-white/90 text-black shadow-sm backdrop-blur hover:underline underline-offset-4"
+    } else {
+        "border-neutral-200 text-black hover:border-neutral-400 hover:underline underline-offset-4"
+    }
+    let button = if kind == .Phrase {
+        "<button type=\"button\" class=\"comment-toggle comment-highlight\" aria-expanded=\"false\" aria-controls=\"$id\">$phrase<span class=\"sr-only\"> (Nate's note)</span></button>"
+    } else {
+        """
+        <button type="button" class="comment-toggle comment-marker inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2 text-xs font-medium transition-colors aria-expanded:border-accent aria-expanded:bg-accent aria-expanded:text-white $look" aria-expanded="false" aria-controls="$id" aria-label="Show Nate's note"><span class="comment-avatar flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-white" aria-hidden="true">N</span><svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5h6a3 3 0 0 1 3 3V8a3 3 0 0 1-3 3H8.2l-2.5 2c-.4.35-1 .05-1-.5V11A3 3 0 0 1 2 8V5.5a3 3 0 0 1 3-3z"/></svg></button>
+        """.trim()
+    }
+    // One line, so no stray spaces appear around a phrase in the middle of a sentence.
+    """
+    <span class="comment $place">$button<span id="$id" role="note" aria-label="Note from Nate" class="comment-panel absolute top-full z-30 mt-2 block w-[min(24rem,calc(100vw-2rem))] rounded-lg border border-neutral-200 bg-surface px-4 py-3 text-left shadow-lg shadow-black/5 $side"><span class="mb-1.5 flex items-center gap-2"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-white" aria-hidden="true">N</span><span class="text-sm font-medium text-black">Nate</span></span><span class="block text-base font-normal not-italic tracking-normal text-black leading-relaxed">${esc(note)}</span></span></span>
+    """.trim()
+}
+
+/// A plain-text field as HTML, turning `[[a phrase|the note]]` into a phrase that opens a note.
+pub fn noted_html(text: str) -> str {
+    let out = ""
+    let n: u64 = 0
+    for part in split_notes(text) {
+        if part.note.is_empty() {
+            out.push(esc(part.text))
+        } else {
+            n += 1
+            out.push(note_html("note-intro-$n", part.note, .Phrase, esc(part.text)))
+        }
+    }
+    out
+}
+
+/// The text without its notes, for descriptions.
+pub fn plain_text(text: str) -> str {
+    let out = ""
+    for part in split_notes(text) { out.push(part.text) }
+    out
+}
+
+/// A stretch of text; `note` is empty when it has none.
+@derive(Eq, Show)
+pub struct Segment {
+    pub text: str
+    pub note: str = ""
+}
+
+pub fn split_notes(text: str) -> Vec<Segment> {
+    let out: Vec<Segment> = []
+    let rest = text.clone()
+    loop {
+        let open = rest.find("[[") ?? rest.len()
+        let after = rest[open..].clone()
+        let bar = after.find("|") ?? 0
+        let close = after.find("]]") ?? 0
+        if bar < 3 || close <= bar + 1 { break }
+        if open > 0 { out.push(Segment { text: rest[..open].clone() }) }
+        out.push(Segment { text: after[2..bar].trim(), note: after[bar + 1..close].trim() })
+        rest = after[close + 2..].clone()
+    }
+    if !rest.is_empty() { out.push(Segment { text: rest.clone() }) }
+    out
+}

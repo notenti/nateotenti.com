@@ -1,0 +1,98 @@
+namespace site
+
+const POST: str = r#"---
+type: album
+title: Kaʻena Point
+date: 2026-01-18
+cover: https://images.nateotenti.com/albums/test/IMG_1.jpg
+location: Oʻahu, HI
+intro: We hiked [[the whole ridge|More like half of it.]] before lunch.
+---
+import Photo from '../../components/Photo.astro';
+
+export const BASE = 'https://images.nateotenti.com/albums/test';
+
+<Heading location="Oʻahu" href="https://example.com/?a=1&b=2" subtext="Windy.">North Shore</Heading>
+
+<Photo src={`${BASE}/IMG_1.jpg`} />
+
+<PhotoRow>
+  <Photo src={`${BASE}/IMG_2.jpg`} aspect="landscape" alt="Bigger > smaller" />
+  <Photo src={`${BASE}/IMG_3.jpg`} aspect="portrait" comment="Hi" />
+</PhotoRow>
+
+<Text>
+It was **loud**.
+</Text>
+"#
+
+test "a post's fields and tags are read in order" {
+    let p = parse_post("test", POST)?
+    assert p.title == "Kaʻena Point"
+    assert !p.draft
+    assert p.blocks.len() == 4
+    assert match p.blocks[0] {
+        .Heading { title, href, note, .. } => title == "North Shore" && href == "https://example.com/?a=1&b=2" && note == "Windy."
+        _ => false
+    }
+    assert match p.blocks[2] {
+        .Photos { shots, row } => row && shots.len() == 2 && shots[0].alt == "Bigger > smaller" && shots[1].comment == "Hi"
+        _ => false
+    }
+    assert match p.blocks[3] {
+        .Prose(text) => text == "It was **loud**."
+        _ => false
+    }
+    assert post_photos(p).len() == 4
+}
+
+test "an unknown tag stops the build" {
+    let what = try {
+        let _ = parse_post("test", POST.replace("<Text>", "<Video>"))?
+        ""
+    } catch { Problem { what } => what }
+    assert what.contains("<Video>")
+}
+
+test "a post needs a real date" {
+    let what = try {
+        let _ = parse_post("test", POST.replace("2026-01-18", "January"))?
+        ""
+    } catch { Problem { what } => what }
+    assert what.contains("date")
+}
+
+test "dates are written out" {
+    assert long_date("2026-07-02") == "July 2026"
+    assert short_date("2026-07-02") == "Jul 2026"
+}
+
+test "headings get plain links" {
+    assert slugify("Kaʻena Point") == "kaena-point"
+    assert slugify("Kāʻanapali") == "kaanapali"
+    assert slugify("Haleakalā") == "haleakala"
+    assert slugify("Rock & Roll!") == "rock-roll"
+}
+
+test "notes are found in text and left out of descriptions" {
+    let text = "We hiked [[the whole ridge|Half of it.]] before lunch."
+    let parts = split_notes(text)
+    assert parts.len() == 3
+    assert parts[1] == Segment { text: "the whole ridge", note: "Half of it." }
+    assert plain_text(text) == "We hiked the whole ridge before lunch."
+    assert plain_text("No notes, just [brackets].") == "No notes, just [brackets]."
+    assert noted_html("a [[b|<c>]]").contains("&lt;c&gt;")
+}
+
+test "text is escaped" {
+    assert esc("<a href=\"x\">Tom & Jerry</a>") == "&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&lt;/a&gt;"
+}
+
+test "photos are never served larger than the original" {
+    assert widths_for(5184) == [640, 1024, 1600, 2048, 2400]
+    assert widths_for(1600) == [640, 1024, 1600]
+    assert widths_for(500) == [500]
+    let p = Photo { url: "https://images.nateotenti.com/albums/test/IMG_1.jpg", w: 1600, h: 1067 }
+    assert full_src(p) == "/photos/test/IMG_1-1600.jpg"
+    assert srcset(p) == "/photos/test/IMG_1-640.jpg 640w, /photos/test/IMG_1-1024.jpg 1024w, /photos/test/IMG_1-1600.jpg 1600w"
+}

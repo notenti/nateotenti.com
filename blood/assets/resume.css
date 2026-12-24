@@ -1,0 +1,206 @@
+/* Only /resume loads this. Printing the page gives the one-page PDF. */
+.resume {
+  --body: 14px;
+  --name: 36px;
+  --thesis: 16px;
+  --section: 16px;
+  --k: 1.18;
+  --rail: calc(1.18in * var(--k));
+  --gap: calc(.28in * var(--k));
+  --ink: rgb(var(--ink));
+  --muted: rgb(var(--neutral-600));
+  --faint: rgb(var(--neutral-400));
+  position: relative;
+  width: calc(8.5in * var(--k));
+  max-width: 100%;
+  margin: 0 auto;
+  padding: calc(.48in * var(--k)) calc(.6in * var(--k)) calc(.4in * var(--k));
+  color: var(--ink);
+  font-size: var(--body);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.resume a {
+  color: inherit;
+  text-decoration: none;
+}
+header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--gap);
+  align-items: end;
+  padding-bottom: calc(.08in * var(--k));
+}
+h1 {
+  font-size: var(--name);
+  font-weight: 650;
+  letter-spacing: -.025em;
+  line-height: 1;
+  margin: 0 0 calc(.12in * var(--k));
+}
+.thesis {
+  margin: 0;
+  max-width: calc(4.6in * var(--k));
+  font-size: var(--thesis);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.contact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: right;
+  line-height: 1.5;
+}
+section {
+  padding-top: calc(.17in * var(--k));
+}
+h2 {
+  margin: 0 0 calc(.09in * var(--k));
+  font-size: var(--section);
+  font-weight: 600;
+}
+.entries {
+  display: grid;
+  gap: calc(.11in * var(--k));
+  min-width: 0;
+  margin: 0;
+}
+.schools {
+  gap: calc(.02in * var(--k));
+}
+.job {
+  display: grid;
+  grid-template-columns: var(--rail) 1fr;
+  -moz-column-gap: var(--gap);
+  column-gap: var(--gap);
+}
+.job.promo {
+  margin-top: calc(-.04in * var(--k));
+}
+.when {
+  color: var(--muted);
+}
+.when span {
+  display: block;
+}
+.what {
+  min-width: 0;
+}
+.org {
+  font-weight: 600;
+}
+.head,
+.school {
+  display: flex;
+  flex-wrap: wrap;
+  -moz-column-gap: .5em;
+  column-gap: .5em;
+}
+.head .role {
+  color: var(--muted);
+}
+.what ul {
+  margin: calc(.04in * var(--k)) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: calc(.035in * var(--k));
+}
+.what li {
+  position: relative;
+  padding-left: calc(.16in * var(--k));
+  text-wrap: pretty;
+}
+.what li:before {
+  content: "";
+  position: absolute;
+  left: calc(.02in * var(--k));
+  top: .62em;
+  width: calc(.06in * var(--k));
+  height: 1px;
+  background: var(--faint);
+}
+b {
+  font-weight: 600;
+}
+.pairs {
+  gap: calc(.04in * var(--k));
+}
+.pairs div {
+  display: grid;
+  grid-template-columns: var(--rail) 1fr;
+  -moz-column-gap: var(--gap);
+  column-gap: var(--gap);
+}
+.pairs dt {
+  color: var(--muted);
+}
+.pairs dd {
+  margin: 0;
+}
+.print-only {
+  display: none;
+}
+.home {
+  margin-bottom: calc(.12in * var(--k));
+}
+@media (max-width: 700px) {
+  .resume {
+    padding: 32px 20px 64px;
+  }
+  header {
+    grid-template-columns: 1fr;
+  }
+  .contact {
+    text-align: left;
+  }
+  .job,
+  .pairs div {
+    grid-template-columns: 1fr;
+  }
+  .schools {
+    gap: calc(.11in * var(--k));
+  }
+  .when span {
+    display: inline;
+  }
+  .when span + span:before {
+    content: " \b7  ";
+  }
+}
+@page {
+  size: letter;
+  margin: 0;
+}
+@media print {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: #fff !important;
+  }
+  #theme-toggle,
+  #resume-pdf,
+  .home {
+    display: none !important;
+  }
+  .print-only {
+    display: list-item;
+  }
+  .resume {
+    --body: 9.05pt;
+    --name: 25pt;
+    --thesis: 10.2pt;
+    --section: 10.7pt;
+    --k: 1.06;
+    --ink: #171717;
+    --muted: #525252;
+    --faint: #a3a3a3;
+    width: 8.5in;
+    height: 11in;
+    overflow: hidden;
+    margin: 0;
+  }
+}

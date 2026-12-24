@@ -1,0 +1,8 @@
+/// nateotenti.com, written in Blood. `blood run` renders the whole site into `dist/`.
+Package {
+    name: "site"
+    version: "0.1.0"
+    entry: "site.main"
+    toolchain: "0.0.22"
+    deps: [Dep { name: "image", source: .Blood }, Dep { name: "svg", source: .Blood }, Dep { name: "md", source: .Blood }]
+}

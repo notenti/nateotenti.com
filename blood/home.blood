@@ -1,0 +1,108 @@
+/// The home page, /things and the 404 page.
+namespace site
+
+pub fn home_page() -> str {
+    let body = """
+    <main class="min-h-svh flex items-center justify-center px-6 py-16 sm:p-8">
+    <div class="max-w-2xl min-w-0 sm:p-8">
+    <h1 class="text-4xl sm:text-5xl md:text-6xl font-[650] text-black mb-6 tracking-tight">Hi, I'm Nate.</h1>
+    <p class="text-xl sm:text-2xl md:text-3xl text-black mb-10 font-normal tracking-tight">I'm a software engineer working at <a href="https://www.nvidia.com/" class="text-black ink-link underlined">NVIDIA</a>.</p>
+    <p class="text-lg text-black leading-relaxed mb-14 max-w-xl">When I'm not flipping bits, I'm usually making pizza, playing disc golf, practicing yoga, or working in the garden. I live outside of Boston, MA with my wife, our beautiful daughter, and our lovely standard poodle.</p>
+    <div class="w-full sm:w-fit relative">
+    <nav id="nav-bar" class="flex whitespace-nowrap gap-x-[clamp(0.25rem,calc((100vw-19.75rem)/6),1.5rem)] sm:gap-8 text-sm font-medium">
+    <a href="https://github.com/notenti" target="_blank" rel="noopener noreferrer" class="text-black py-2 -my-2"><span class="ink-link">github</span></a>
+    <a href="https://www.linkedin.com/in/nathan-otenti/" target="_blank" rel="noopener noreferrer" class="text-black py-2 -my-2"><span class="ink-link">linkedin</span></a>
+    <a href="https://x.com/nateotenti" target="_blank" rel="noopener noreferrer" aria-label="X profile" class="text-black py-2 -my-2 px-1 -mx-1"><span class="ink-link">x</span></a>
+    <button id="copy-email" class="text-black relative cursor-pointer py-2 -my-2" data-email="otenti.nate@gmail.com"><span class="ink-link">email</span> <span id="copy-toast" class="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-1 text-xs rounded bg-black text-white whitespace-nowrap opacity-0 pointer-events-none transition-all duration-150 translate-y-1">copied!</span></button>
+    <a href="/resume" class="text-black py-2 -my-2"><span class="ink-link">resume</span></a>
+    <a href="/things" class="text-black py-2 -my-2"><span class="ink-link">things</span></a>
+    <a href="/life" class="text-black py-2 -my-2"><span class="ink-link">life</span></a>
+    </nav>
+    </div>
+    </div>
+    </main>
+    """
+    shell(Meta { title: "Nate Otenti", path: "/" }, body)
+}
+
+/// How a thing's picture is shown on its card.
+@derive(Copy, Eq)
+priv enum Picture {
+    Cover
+    /// An app icon: shown as one, rising tilted from the card's bottom edge.
+    AppIcon
+    /// Pixel art: scaled up without smoothing.
+    Pixels
+}
+
+priv struct Thing {
+    name: str
+    url: str
+    blurb: str
+    image: str
+    picture: Picture = .Cover
+}
+
+/// Things I've made, newest first.
+priv fn things() -> Vec<Thing> {
+    [
+        Thing { name: "Mise Sans", url: "https://mise.nateotenti.com", blurb: "A font for recipes.", image: "/things/mise.png" },
+        Thing { name: "Sprig", url: "https://sprigbaby.app", blurb: "A simple baby tracker for tired parents.", image: "/things/sprig.png", picture: .AppIcon },
+        Thing { name: "Windward", url: "https://windward.day", blurb: "Procedurally generated beaches for your desktop.", image: "/things/windward.png", picture: .Pixels },
+    ]
+}
+
+priv fn thing_card(t: Thing) -> str {
+    let frame = "rounded border border-neutral-200 group-hover:border-black transition-colors duration-200 ease-in-out"
+    let picture = if t.picture == .AppIcon {
+        """
+        <div class="relative w-full aspect-[8/5] overflow-hidden bg-neutral-50 $frame"><div class="absolute left-1/2 top-[22%] w-[68.75%] -translate-x-1/2 -rotate-6 rounded-[22.5%] overflow-hidden border border-neutral-200"><div class="relative w-full pb-[100%]"><img src="${t.image}" alt="" width="512" height="512" class="absolute inset-0 w-full h-full object-cover" loading="lazy"></div></div></div>
+        """
+    } else {
+        let pixels = if t.picture == .Pixels { " [image-rendering:pixelated]" } else { "" }
+        """
+        <img src="${t.image}" alt="" width="480" height="300" class="w-full aspect-[8/5] object-cover $frame$pixels" loading="lazy">
+        """
+    }
+    """
+    <li><a href="${t.url}" target="_blank" rel="noopener noreferrer" class="group block text-black">
+    $picture
+    <div class="mt-3 inline-flex items-center gap-1.5"><span class="font-semibold ink-link">${esc(t.name)}</span>${out_arrow()}</div>
+    <p class="text-sm text-black mt-0.5">${esc(t.blurb)}</p>
+    </a></li>
+
+    """
+}
+
+pub fn things_page() -> str {
+    let cards = ""
+    for t in things() { cards.push(thing_card(t)) }
+    let body = """
+    <main class="min-h-screen p-4 md:p-8">
+    <div class="max-w-screen-2xl mx-auto">
+    <header class="mb-8">
+    <a href="/" class="text-sm font-medium text-black ink-link mb-2 inline-block">&larr; home</a>
+    <h1 class="text-3xl lg:text-4xl font-[650] text-black tracking-tight">Things</h1>
+    <p class="text-black mt-2">Things I've made.</p>
+    </header>
+    <ul class="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-6">
+    $cards
+    </ul>
+    </div>
+    </main>
+    """
+    shell(Meta { title: "Things - Nate Otenti", path: "/things/", description: "Things I've made." }, body)
+}
+
+pub fn not_found_page() -> str {
+    let body = """
+    <main class="min-h-svh flex items-center justify-center px-6 py-16">
+    <div class="text-center">
+    <h1 class="text-6xl md:text-8xl font-[650] text-black mb-4 tracking-tight">404</h1>
+    <p class="text-xl tracking-tight text-black mb-8">This page doesn't exist.</p>
+    <a href="/" class="text-sm font-medium text-black ink-link">&larr; back home</a>
+    </div>
+    </main>
+    """
+    shell(Meta { title: "Not Found - Nate Otenti", path: "/404/" }, body)
+}

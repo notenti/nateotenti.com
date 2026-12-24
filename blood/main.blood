@@ -1,0 +1,98 @@
+/// Builds nateotenti.com: `blood run --release` from this folder writes the site to `dist/`.
+namespace site
+
+priv fn write_page(out: str, path: str, html: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    write_file(out, path, std.bytes.of_str(html))?
+}
+
+priv fn write_file(out: str, path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let to = "$out/$path"
+    std.sys.Fs.make_dir_all(std.path.parent(to) ?? out)?
+    std.sys.Fs.write(to, bytes)?
+}
+
+/// Copy a folder and everything in it.
+priv fn copy_dir(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(to)?
+    for e in std.sys.Fs.list(from)? {
+        if e.kind == .Dir {
+            copy_dir("$from/${e.name}", "$to/${e.name}")?
+        } else {
+            std.sys.Fs.write("$to/${e.name}", std.sys.Fs.read("$from/${e.name}")?)?
+        }
+    }
+}
+
+/// Build everything. `repo` is the repository's root; originals of the photos are kept in `cache`.
+pub fn build(repo: str, cache: str, out: str)
+needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.tasks.Tasks }
+fails { std.sys.IoError, std.Malformed, Problem, image.Error } {
+    let posts = read_posts("$repo/src/content/life")?
+
+    let seen: Set<str> = Set.new()
+    let urls: Vec<str> = []
+    for p in posts {
+        for url in post_photos(p) { if seen.insert(url.clone()) { urls.push(url.clone()) } }
+    }
+    fetch_photos(urls, cache)?
+    let photos: Vec<Photo> = []
+    let album = Album { photos: Map.new() }
+    for url in urls {
+        let photo = measure(url, cache)?
+        album.photos.insert(url.clone(), photo.clone())
+        photos.push(move photo)
+    }
+    let made = render_photos(photos, cache, out)?
+
+    copy_dir("$repo/public", out)?
+    copy_dir("$repo/blood/assets", out)?
+
+    write_page(out, "index.html", home_page())?
+    write_page(out, "404.html", not_found_page())?
+    write_page(out, "things/index.html", things_page())?
+    write_page(out, "resume/index.html", resume_page())?
+    let pages: u64 = 4
+
+    let fonts = load_fonts("$repo/src/assets/og")?
+    write_file(out, "og/index.png", home_card(fonts)?)?
+    write_file(out, "og/life.png", life_card(fonts)?)?
+    for i in 0..posts.len() {
+        if i == 0 {
+            write_page(out, "life/index.html", life_page(posts, i, album, true)?)?
+            pages += 1
+        }
+        write_page(out, "life/${posts[i].slug}/index.html", life_page(posts, i, album)?)?
+        pages += 1
+        let cover: Vec<u8> = if album.photos.get_view(posts[i].cover) is .Some(photo) {
+            std.sys.Fs.read("$out${photo_src(photo, std.num.min(photo.w, 1600))}")?
+        } else { [] }
+        write_file(out, "og/life/${posts[i].slug}.png", post_card(fonts, posts[i], cover)?)?
+    }
+    std.sys.Stdio.eprintln("$pages pages, ${photos.len()} photos ($made new files) in $out")
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks } {
+        try {
+            build("..", ".cache", "dist")?
+            0
+        } catch {
+            std.sys.IoError { path, kind } => {
+                std.sys.Stdio.eprintln("couldn't use $path: $kind")
+                1
+            }
+            Problem { what } => {
+                std.sys.Stdio.eprintln(what)
+                1
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("a post isn't valid UTF-8 text")
+                1
+            }
+            e => {
+                std.sys.Stdio.eprintln("a photo couldn't be used: $e")
+                1
+            }
+        }
+    }
+}

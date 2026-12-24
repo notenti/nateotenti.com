@@ -1,0 +1,202 @@
+/// The Life pages: /life shows the newest post, and every post has a page of its own.
+namespace site
+
+/// The photos of every post, by address.
+pub struct Album { pub photos: Map<str, Photo> }
+
+priv fn aspect_class(aspect: str) -> str {
+    match aspect {
+        "landscape" | "3:2" => "aspect-[3/2]"
+        "portrait" | "2:3" => "aspect-[2/3]"
+        "square" => "aspect-square"
+        "16:9" => "aspect-[16/9]"
+        "4:3" => "aspect-[4/3]"
+        "3:4" => "aspect-[3/4]"
+        _ => ""
+    }
+}
+
+priv fn shot_html(s: Shot, a: Album) -> str fails { Problem } {
+    let .Some(p) = a.photos.get_view(s.url) else { fail Problem { what: "no photo at ${s.url}" } }
+    let aspect = aspect_class(s.aspect)
+    let fit = if s.aspect == "auto" { "" } else { " object-cover" }
+    let note = if s.comment.is_empty() { "" } else { note_html("note-${photo_key(s.url).replace("/", "-")}", s.comment, .OnPhoto) }
+    let caption = if s.caption.is_empty() { "" } else { "<figcaption class=\"text-center text-xs text-black mt-1.5 tracking-wide\">${esc(s.caption)}</figcaption>" }
+    """
+    <figure class="photo-container relative m-0">$note<div class="photo-wrapper relative rounded-sm overflow-hidden bg-neutral-200 $aspect"><div class="photo-skeleton absolute inset-0 bg-gradient-to-r from-neutral-200 via-neutral-100 to-neutral-200 bg-[length:200%_100%] animate-shimmer pointer-events-none"></div><img src="${photo_src(p, std.num.min(p.w, 1600))}" srcset="${srcset(p)}" sizes="(max-width: 1024px) 100vw, 1024px" data-full="${full_src(p)}" alt="${esc(s.alt)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async" class="photo-image w-full rounded-sm lightbox-trigger cursor-zoom-in $aspect$fit"></div>$caption</figure>
+
+    """
+}
+
+/// "Kaʻena Point" is "kaena-point": the ʻokina and accents go, so links stay easy to type.
+pub fn slugify(title: str) -> str {
+    let out = ""
+    for c in title.chars() {
+        let plain = match c {
+            0x101 | 0x100 => "a"
+            0x113 | 0x112 => "e"
+            0x12B | 0x12A => "i"
+            0x14D | 0x14C => "o"
+            0x16B | 0x16A => "u"
+            0x2BB | 0x2BC | 0x2018 | 0x2019 | 0x27 => ""
+            _ => {
+                if c >= 'A' && c <= 'Z' {
+                    let low = (c + 32).to_u8()
+                    std.text.from_utf8([low]) ?? ""
+                } else if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+                    std.text.from_utf8([c.to_u8()]) ?? ""
+                } else if out.is_empty() || out.ends_with("-") {
+                    ""
+                } else {
+                    "-"
+                }
+            }
+        }
+        out.push(plain)
+    }
+    if out.ends_with("-") { out[..out.len() - 1].clone() } else { out }
+}
+
+priv fn heading_html(title: str, location: str, href: str, note: str) -> str {
+    let slug = slugify(title)
+    let place = if location.is_empty() {
+        ""
+    } else if href.is_empty() {
+        "<span class=\"text-xs text-black\">${esc(location)}</span>"
+    } else {
+        "<a href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-xs text-black flex items-center gap-1\"><span class=\"ink-link\">${esc(location)}</span>${out_arrow()}</a>"
+    }
+    let marker = if note.is_empty() { "" } else { note_html("note-$slug", note, .Marker) }
+    """
+    <div id="$slug" class="!mt-12 !mb-4 flex items-start gap-3 group scroll-mt-8">
+    <div class="flex-shrink-0 mt-1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-black"><path fill-rule="evenodd" d="M12 2.5a8 8 0 0 0-8 8c0 4.2 2.9 7.9 6.1 10.4a3.1 3.1 0 0 0 3.8 0C17.1 18.4 20 14.7 20 10.5a8 8 0 0 0-8-8zM12 13.4a2.9 2.9 0 1 1 0-5.8 2.9 2.9 0 0 1 0 5.8z" clip-rule="evenodd"/></svg></div>
+    <div class="flex flex-col gap-0.5">
+    <h2 class="text-xl font-semibold text-black tracking-tight leading-tight"><a href="#$slug" class="group/title"><span class="ink-link">${esc(title)}</span> <span class="opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100 transition-opacity text-black ml-2 text-base font-normal">#</span></a></h2>
+    $place
+    </div>
+    $marker
+    </div>
+
+    """
+}
+
+priv fn blocks_html(blocks: Vec<Block>, a: Album) -> str fails { Problem } {
+    let out = ""
+    for b in blocks {
+        match b {
+            .Photos { shots, row } => {
+                if row { out.push("<div class=\"photo-row flex flex-col sm:flex-row gap-2 items-stretch\">\n") }
+                for s in shots { out.push(shot_html(s, a)?) }
+                if row { out.push("</div>\n") }
+            }
+            .Heading { title, location, href, note } => out.push(heading_html(title, location, href, note))
+            .Prose(text) => out.push("<div class=\"!my-10 max-w-2xl text-black leading-relaxed\">${md.to_html(text)}</div>\n")
+        }
+    }
+    out
+}
+
+/// The list of posts, for the sidebar on wide screens and the drawer on small ones.
+priv fn post_list(posts: Vec<Post>, current: str, a: Album, cover_class: str) -> str {
+    let out = "<ul class=\"space-y-4\">\n"
+    for p in posts {
+        let here = p.slug == current
+        let mark = if here { " aria-current=\"page\"" } else { "" }
+        let line = if here { " underlined" } else { "" }
+        let cover = if a.photos.get_view(p.cover) is .Some(photo) {
+            "<img src=\"${photo_src(photo, std.num.min(photo.w, 640))}\" alt=\"${esc(p.title)}\" width=\"480\" height=\"360\" class=\"$cover_class aspect-[4/3] object-cover rounded mb-2 border border-transparent group-hover:border-black transition-colors duration-200 ease-in-out\" loading=\"lazy\">"
+        } else { "" }
+        out.push("""
+        <li><a href="/life/${p.slug}" class="block transition-colors group"$mark>
+        $cover
+        <span class="font-medium text-black ink-link$line">${esc(p.title)}</span>
+        <div class="flex items-center gap-2 mt-0.5"><time class="text-xs text-black tabular-nums">${short_date(p.date)}</time> <span class="text-black">·</span> <span class="text-xs text-black">${esc(p.location)}</span></div>
+        </a></li>
+
+        """)
+    }
+    out.push("</ul>")
+    out
+}
+
+/// The links under a post: the next older one, back to the top and the next newer one.
+priv fn post_footer(posts: Vec<Post>, at: u64) -> str {
+    let older = if at + 1 < posts.len() {
+        "<a href=\"/life/${posts[at + 1].slug}\" class=\"text-black\" title=\"Older post\">&larr; <span class=\"ink-link\">${esc(posts[at + 1].title)}</span></a><span>·</span>"
+    } else { "" }
+    let newer = if at > 0 {
+        "<span>·</span><a href=\"/life/${posts[at - 1].slug}\" class=\"text-black\" title=\"Newer post\"><span class=\"ink-link\">${esc(posts[at - 1].title)}</span> &rarr;</a>"
+    } else { "" }
+    """
+    <div class="mt-16 pt-8 border-t border-neutral-200 flex flex-wrap items-center justify-center gap-x-2 gap-y-3 text-sm font-medium text-black">
+    $older
+    <a href="#" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;" class="text-black">&uarr; <span class="ink-link">back to top</span></a>
+    $newer
+    </div>
+    """
+}
+
+const LIGHTBOX: str = r#"<dialog id="lightbox" class="lightbox" aria-label="Photo">
+<button id="lightbox-close" class="absolute top-4 right-4 press text-black p-2 z-20" aria-label="Close" autofocus><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+<div class="absolute inset-0 flex items-center justify-center p-4 md:p-12"><img id="lightbox-img" class="max-h-full max-w-full object-contain" alt=""></div>
+</dialog>"#
+
+/// The page of the post at `at`. `newest` makes it /life itself, which shows the first post.
+pub fn life_page(posts: Vec<Post>, at: u64, a: Album, newest: bool = false) -> str fails { Problem } {
+    let slug = posts[at].slug.clone()
+    let title = posts[at].title.clone()
+    let intro_text = posts[at].intro.clone()
+    let intro = if intro_text.is_empty() { "" } else { "<p class=\"text-lg text-black leading-relaxed mb-10 max-w-2xl\">${noted_html(intro_text)}</p>" }
+    let body = """
+    <main class="min-h-screen p-4 md:p-8">
+    <div class="max-w-screen-2xl mx-auto">
+    <header class="lg:hidden mb-8 flex items-center justify-between">
+    <div>
+    <a href="/" class="text-sm font-medium text-black ink-link mb-2 inline-block">&larr; home</a>
+    <h1 class="text-3xl font-[650] text-black tracking-tight">Life</h1>
+    </div>
+    <button id="mobile-menu-toggle" class="press p-2 text-black" aria-label="Posts menu"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </header>
+    <dialog id="mobile-menu" class="Drawer" aria-label="Posts"><div class="Drawer-scroller"><nav class="Drawer-sheet bg-surface p-6">
+    <div class="flex justify-between items-center mb-6"><span class="text-sm font-medium text-black">Posts</span><button id="mobile-menu-close" class="press p-2 text-black" aria-label="Close posts menu" autofocus><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+    ${post_list(posts, slug, a, "w-full")}
+    </nav></div></dialog>
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_16rem] gap-12">
+    <div class="min-w-0 max-w-5xl">
+    <header class="hidden lg:block mb-8">
+    <a href="/" class="text-sm font-medium text-black ink-link mb-2 inline-block">&larr; home</a>
+    <h1 class="text-4xl font-[650] text-black tracking-tight">Life</h1>
+    <p class="text-black mt-2">Photos and thoughts.</p>
+    </header>
+    <article>
+    <header class="mb-8">
+    <h2 class="text-2xl md:text-3xl font-semibold tracking-tight text-black mb-3">${esc(title)}</h2>
+    <div class="flex flex-wrap items-center gap-3 text-sm text-black"><time class="tabular-nums">${long_date(posts[at].date)}</time> <span class="text-black">·</span> <span>${esc(posts[at].location)}</span></div>
+    </header>
+    $intro
+    <div class="space-y-2">
+    ${blocks_html(posts[at].blocks, a)?}
+    </div>
+    ${post_footer(posts, at)}
+    </article>
+    </div>
+    <aside class="hidden lg:block pt-[8.5rem]">
+    <div class="sticky top-8 max-h-[calc(100svh-4rem)] overflow-y-auto">
+    <span class="text-sm font-medium text-black mb-4 block">Posts</span>
+    <nav>
+    ${post_list(posts, slug, a, "w-3/4")}
+    </nav>
+    </div>
+    </aside>
+    </div>
+    </div>
+    </main>
+    $LIGHTBOX
+    """
+    let meta = if newest {
+        Meta { title: "Life - Nate Otenti", path: "/life/", description: "Photos and thoughts.", card: "/og/life.png" }
+    } else {
+        Meta { title: "$title - Nate Otenti", path: "/life/$slug/", description: plain_text(intro_text), card: "/og/life/$slug.png" }
+    }
+    shell(meta, body)
+}

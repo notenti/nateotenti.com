@@ -1,0 +1,109 @@
+/// Photos: originals come from images.nateotenti.com; every size the pages serve is made here.
+namespace site
+
+/// The column is at most 1024px wide, so sizes go up to about 2x that.
+const WIDTHS: [u32; 5] = [640, 1024, 1600, 2048, 2400]
+const QUALITY: u32 = 80
+
+/// Why a build stopped, in words for the person running it.
+pub struct Problem { pub what: str }
+
+/// One photo, ready to use: its original size and where its copies are served from.
+pub struct Photo {
+    pub url: str
+    pub w: u32
+    pub h: u32
+}
+
+/// "https://…/albums/hawaii-2026/IMG_1.jpg" is "hawaii-2026/IMG_1".
+pub fn photo_key(url: str) -> str {
+    let parts = url.split("/")
+    let n = parts.len()
+    if n < 2 { return url.replace(".jpg", "") }
+    "${parts[n - 2]}/${parts[n - 1]}".replace(".jpg", "")
+}
+
+/// The widths served for an original `w` pixels wide: never above the original.
+pub fn widths_for(w: u32) -> Vec<u32> {
+    let top = std.num.min(w, 2400)
+    let out: Vec<u32> = []
+    for x in WIDTHS { if x < top { out.push(x) } }
+    out.push(top)
+    out
+}
+
+pub fn photo_src(p: Photo, w: u32) -> str { "/photos/${photo_key(p.url)}-$w.jpg" }
+
+pub fn srcset(p: Photo) -> str {
+    let parts: Vec<str> = []
+    for w in widths_for(p.w) { parts.push("${photo_src(p, w)} ${w}w") }
+    std.text.join(parts, ", ")
+}
+
+/// The largest copy, which the lightbox opens.
+pub fn full_src(p: Photo) -> str { photo_src(p, std.num.min(p.w, 2400)) }
+
+priv fn render_sizes(p: Photo, cache: str, out: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError, image.Error } {
+    let sizes = widths_for(p.w)
+    let missing: Vec<u32> = []
+    for w in sizes { if !std.sys.Fs.exists("$out${photo_src(p, w)}")? { missing.push(w) } }
+    if missing.is_empty() { return 0 }
+    let bytes = std.sys.Fs.read("$cache/${photo_key(p.url)}.jpg")?
+    let current = image.decode(bytes, image.Caps.default())?
+    // Largest first, each made from the one before: far cheaper than from the original every time.
+    let i = sizes.len()
+    while i > 0 {
+        i -= 1
+        let w = sizes[i]
+        if w != current.w {
+            let h = ((p.h.to_u64() * w.to_u64() + p.w.to_u64() / 2) / p.w.to_u64()).to_u32()
+            current = image.resample(current, w, h, .Lanczos)?
+        }
+        std.sys.Fs.write("$out${photo_src(p, w)}", image.jpeg_encode_420(current, QUALITY)?)?
+    }
+    missing.len()
+}
+
+priv fn render_photo(p: Photo, cache: str, out: str) -> u64 needs { std.sys.Fs } fails { Problem } {
+    try { render_sizes(p, cache, out)? } catch {
+        std.sys.IoError { path, .. } => fail Problem { what: "couldn't read or write $path" }
+        e => fail Problem { what: "couldn't make the sizes of ${p.url}: $e" }
+    }
+}
+
+/// Download the originals that aren't in `cache` yet.
+pub fn fetch_photos(urls: Vec<str>, cache: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let jobs: Vec<std.sys.Command> = []
+    let waiting: Vec<str> = []
+    for url in urls {
+        let to = "$cache/${photo_key(url)}.jpg"
+        if !std.sys.Fs.exists(to)? {
+            // curl, because Blood's own TLS is new and unaudited.
+            let cmd = std.sys.command("curl")
+            cmd.args = ["-fsS", "--retry", "3", "--create-dirs", "-o", "$to.part", url.clone()]
+            jobs.push(move cmd)
+            waiting.push(to)
+        }
+    }
+    // A name without ".part" always means a whole photo, even if a build is stopped halfway.
+    let _ = std.sys.run_batch(jobs, 8)?
+    for to in waiting { std.sys.Fs.rename("$to.part", to)? }
+}
+
+/// Read the size of an original.
+pub fn measure(url: str, cache: str) -> Photo needs { std.sys.Fs } fails { std.sys.IoError, image.Error } {
+    let head = image.inspect(std.sys.Fs.read("$cache/${photo_key(url)}.jpg")?, image.Caps.default())?
+    Photo { url: url.clone(), w: head.w, h: head.h }
+}
+
+/// Make every missing size of every photo, a few photos at a time. Returns how many files it wrote.
+pub fn render_photos(photos: Vec<Photo>, cache: str, out: str) -> u64
+needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, Problem } {
+    for p in photos {
+        std.sys.Fs.make_dir_all(std.path.parent("$out${full_src(p)}") ?? out)?
+    }
+    let done = std.tasks.par_map_dynamic(photos, 1) { p => try render_photo(p, cache, out) }
+    let n: u64 = 0
+    for r in move done { n += r? }
+    n
+}

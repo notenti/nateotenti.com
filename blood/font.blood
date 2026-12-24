@@ -1,0 +1,194 @@
+/// Just enough TrueType to turn a line of text into an SVG path: character map, advance widths and
+/// outlines. No kerning.
+namespace site
+
+/// A font file and where its tables start.
+pub struct Font {
+    priv data: Vec<u8>
+    priv units: f64
+    priv long_offsets: bool
+    priv metrics: u64
+    priv loca: u64
+    priv glyf: u64
+    priv hmtx: u64
+    priv cmap: u64
+}
+
+priv fn u16_at(f: Font, at: u64) -> u64 { std.bytes.load_u16_be(f.data, at).to_u64() }
+priv fn i16_at(f: Font, at: u64) -> f64 { std.bytes.load_i16_be(f.data, at).to_f64() }
+priv fn u32_at(f: Font, at: u64) -> u64 { std.bytes.load_u32_be(f.data, at).to_u64() }
+
+/// Where the table with this four-letter `name` starts.
+priv fn table(f: Font, name: str) -> u64 fails { Problem } {
+    for i in 0..u16_at(f, 4) {
+        let entry = 12 + i * 16
+        if std.text.from_utf8_lossy(f.data.view_of()[entry..entry + 4]) == name { return u32_at(f, entry + 8) }
+    }
+    fail Problem { what: "the font has no $name table" }
+}
+
+/// Read a `.ttf`, which has to hold a format 4 character map.
+pub fn Font.parse(move data: Vec<u8>) -> Font fails { Problem } {
+    let f = Font { data: move data, units: 1.0, long_offsets: false, metrics: 0, loca: 0, glyf: 0, hmtx: 0, cmap: 0 }
+    let head = table(f, "head")?
+    f.units = u16_at(f, head + 18).to_f64()
+    f.long_offsets = u16_at(f, head + 50) == 1
+    f.metrics = u16_at(f, table(f, "hhea")? + 34)
+    f.loca = table(f, "loca")?
+    f.glyf = table(f, "glyf")?
+    f.hmtx = table(f, "hmtx")?
+    let maps = table(f, "cmap")?
+    for i in 0..u16_at(f, maps + 2) {
+        let at = maps + u32_at(f, maps + 4 + i * 8 + 4)
+        if u16_at(f, at) == 4 { f.cmap = at }
+    }
+    if f.cmap == 0 { fail Problem { what: "the font has no format 4 character map" } }
+    f
+}
+
+/// The glyph for a character, 0 (the "missing" box) when there isn't one.
+priv fn glyph_of(f: Font, c: u64) -> u64 {
+    let segs = u16_at(f, f.cmap + 6) / 2
+    let ends = f.cmap + 14
+    let starts = ends + segs * 2 + 2
+    let deltas = starts + segs * 2
+    let ranges = deltas + segs * 2
+    for i in 0..segs {
+        if c <= u16_at(f, ends + i * 2) {
+            let start = u16_at(f, starts + i * 2)
+            if c < start { return 0 }
+            let delta = u16_at(f, deltas + i * 2)
+            let range = u16_at(f, ranges + i * 2)
+            if range == 0 { return (c + delta) % 65536 }
+            let glyph = u16_at(f, ranges + i * 2 + range + (c - start) * 2)
+            return if glyph == 0 { 0 } else { (glyph + delta) % 65536 }
+        }
+    }
+    0
+}
+
+priv fn advance(f: Font, glyph: u64) -> f64 {
+    u16_at(f, f.hmtx + std.num.min(glyph, f.metrics - 1) * 4).to_f64()
+}
+
+/// How wide `text` is at `size` pixels, with `spacing` pixels added after each character.
+pub fn text_width(f: Font, text: str, size: f64, spacing: f64) -> f64 {
+    let w = 0.0
+    for c in text.chars() { w += advance(f, glyph_of(f, c.to_u64())) * size / f.units + spacing }
+    w
+}
+
+/// SVG path data for `text`, starting at `x` on the baseline `y`.
+pub fn text_path(f: Font, text: str, x: f64, y: f64, size: f64, spacing: f64) -> str {
+    let d = ""
+    let pen = x
+    let scale = size / f.units
+    for c in text.chars() {
+        let glyph = glyph_of(f, c.to_u64())
+        add_glyph(f, glyph, pen, y, scale, 0, mut d)
+        pen += advance(f, glyph) * scale + spacing
+    }
+    d
+}
+
+@derive(Copy)
+priv struct Point { x: f64, y: f64, on: bool }
+
+priv fn between(a: Point, b: Point) -> Point { Point { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0, on: true } }
+
+priv fn add_glyph(f: Font, glyph: u64, x: f64, y: f64, scale: f64, depth: u64, mut d: str) {
+    let from = if f.long_offsets { u32_at(f, f.loca + glyph * 4) } else { u16_at(f, f.loca + glyph * 2) * 2 }
+    let to = if f.long_offsets { u32_at(f, f.loca + glyph * 4 + 4) } else { u16_at(f, f.loca + glyph * 2 + 2) * 2 }
+    if to == from || depth > 4 { return }
+    let at = f.glyf + from
+    if i16_at(f, at) < 0.0 {
+        add_parts(f, at + 10, x, y, scale, depth, mut d)
+    } else {
+        add_outline(f, at, x, y, scale, mut d)
+    }
+}
+
+/// An accented letter: other glyphs, each moved into place.
+priv fn add_parts(f: Font, at: u64, x: f64, y: f64, scale: f64, depth: u64, mut d: str) {
+    let p = at
+    loop {
+        let flags = u16_at(f, p)
+        let part = u16_at(f, p + 2)
+        let words = flags & 1 != 0
+        let dx = if words { i16_at(f, p + 4) } else { f.data[p + 4].to_i8().to_f64() }
+        let dy = if words { i16_at(f, p + 6) } else { f.data[p + 5].to_i8().to_f64() }
+        add_glyph(f, part, x + dx * scale, y - dy * scale, scale, depth + 1, mut d)
+        // Skip any scale: Allo's parts are only moved.
+        p += if words { 8 } else { 6 }
+        if flags & 8 != 0 { p += 2 } else if flags & 64 != 0 { p += 4 } else if flags & 128 != 0 { p += 8 }
+        if flags & 32 == 0 { break }
+    }
+}
+
+priv fn add_outline(f: Font, at: u64, x: f64, y: f64, scale: f64, mut d: str) {
+    let contours = u16_at(f, at)
+    let ends = at + 10
+    let count = u16_at(f, ends + (contours - 1) * 2) + 1
+    let p = ends + contours * 2
+    p += 2 + u16_at(f, p)
+    let flags: Vec<u8> = []
+    while flags.len() < count {
+        let flag = f.data[p]
+        p += 1
+        flags.push(flag)
+        if flag & 8 != 0 {
+            for _ in 0..f.data[p].to_u64() { flags.push(flag) }
+            p += 1
+        }
+    }
+    let xs = read_axis(f, flags, 2, 16, mut p)
+    let ys = read_axis(f, flags, 4, 32, mut p)
+    let first: u64 = 0
+    for c in 0..contours {
+        let last = u16_at(f, ends + c * 2)
+        let points: Vec<Point> = []
+        for i in first..last + 1 { points.push(Point { x: x + xs[i] * scale, y: y - ys[i] * scale, on: flags[i] & 1 != 0 }) }
+        add_contour(points, mut d)
+        first = last + 1
+    }
+}
+
+/// One axis of a glyph's points: each is stored as a step from the one before.
+priv fn read_axis(f: Font, flags: Vec<u8>, short: u8, same: u8, mut p: u64) -> Vec<f64> {
+    let out: Vec<f64> = []
+    let v = 0.0
+    for flag in flags {
+        if flag & short != 0 {
+            let step = f.data[p].to_f64()
+            v += if flag & same != 0 { step } else { -step }
+            p += 1
+        } else if flag & same == 0 {
+            v += i16_at(f, p)
+            p += 2
+        }
+        out.push(v)
+    }
+    out
+}
+
+/// TrueType curves are quadratic, and two control points in a row share an unwritten point between.
+priv fn add_contour(points: Vec<Point>, mut d: str) {
+    let n = points.len()
+    if n < 2 { return }
+    let start = if points[0].on { points[0] } else if points[n - 1].on { points[n - 1] } else { between(points[0], points[n - 1]) }
+    d.push("M${start.x} ${start.y}")
+    let i: u64 = if points[0].on { 1 } else { 0 }
+    while i < n {
+        let a = points[i]
+        if a.on {
+            d.push("L${a.x} ${a.y}")
+        } else {
+            let next = if i + 1 < n { points[i + 1] } else { start }
+            let end = if next.on { next } else { between(a, next) }
+            d.push("Q${a.x} ${a.y} ${end.x} ${end.y}")
+            if next.on { i += 1 }
+        }
+        i += 1
+    }
+    d.push("Z")
+}
