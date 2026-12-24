@@ -1,0 +1,115 @@
+---
+// A small fixed button, left of the theme toggle, that turns on the microphone and
+// lets the page's text react to what it hears (src/scripts/sound.ts). Dropping an
+// audio file on the page plays it instead, which gives true stereo: most built-in
+// microphones only have one channel.
+---
+
+<div class="fixed bottom-4 right-12 z-40 flex items-center">
+  <span
+    id="sound-hint"
+    role="status"
+    class="absolute right-full mr-1 px-2 py-1 text-xs rounded bg-black text-white whitespace-nowrap opacity-0 pointer-events-none transition-opacity duration-150"
+  ></span>
+  <button
+    id="sound-toggle"
+    type="button"
+    class="p-2 rounded-full text-black press"
+    aria-label="Let the text react to sound"
+    aria-pressed="false"
+    title="Let the text react to sound"
+  >
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect class="sound-capsule" x="8.5" y="2.5" width="7" height="12" rx="3.5" />
+      <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3" />
+    </svg>
+  </button>
+</div>
+
+<style>
+  /* While listening the microphone fills in, and firms up with the sound. */
+  #sound-toggle[aria-pressed='true'] .sound-capsule {
+    fill: currentColor;
+    fill-opacity: calc(0.35 + 0.65 * var(--level, 0));
+  }
+  @media print {
+    div { display: none; }
+  }
+</style>
+
+<script>
+  const button = document.getElementById('sound-toggle') as HTMLButtonElement | null;
+  const hint = document.getElementById('sound-hint');
+  let stop: (() => void) | null = null;
+  let starting = false;
+  let hintTimer = 0;
+
+  const say = (text: string, ms: number) => {
+    if (!hint) return;
+    clearTimeout(hintTimer);
+    if (text) hint.textContent = text;
+    hint.style.opacity = text ? '1' : '0';
+    if (text) hintTimer = window.setTimeout(() => say('', 0), ms);
+  };
+  const press = (on: boolean) => button?.setAttribute('aria-pressed', String(on));
+
+  const quit = () => {
+    stop?.();
+    stop = null;
+    press(false);
+    say('', 0);
+  };
+
+  // Listens to a dropped song if there is one, or else the microphone.
+  let queued: File | null = null;
+  const start = async () => {
+    if (!button || starting) return;
+    starting = true;
+    const file = queued;
+    // Safari only lets audio start from inside the click, before anything is awaited.
+    const ctx = new AudioContext();
+    try {
+      const { listen, microphone, song } = await import('../scripts/sound');
+      const source = file ? await song(ctx, file) : await microphone(ctx);
+      queued = null;
+      stop = await listen(ctx, source, button, () => say('', 0), () => {
+        stop = null;
+        press(false);
+      });
+      press(true);
+      if (!file) say('make some noise', 6000);
+    } catch (err) {
+      void ctx.close();
+      const name = err instanceof Error || err instanceof DOMException ? err.name : '';
+      if (file && name === 'NotAllowedError') {
+        // Some browsers won't play sound from a drop alone. The file waits for a press.
+        say('press to play', 6000);
+      } else if (file) {
+        queued = null;
+        say("can't play that file", 4000);
+      } else {
+        say(name === 'NotAllowedError' ? 'the microphone is blocked' : 'no microphone found', 4000);
+      }
+    } finally {
+      starting = false;
+    }
+  };
+
+  button?.addEventListener('click', () => (stop ? quit() : start()));
+
+  if (button) {
+    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
+    window.addEventListener('dragover', (e) => {
+      if (hasFiles(e)) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      const file = [...e.dataTransfer!.files].find((f) => /^(audio|video)\//.test(f.type));
+      if (!file) return;
+      if (stop) quit();
+      queued = file;
+      start();
+    });
+  }
+</script>

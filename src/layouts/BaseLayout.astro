@@ -1,13 +1,16 @@
 ---
+import SoundToggle from '../components/SoundToggle.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 
 interface Props {
   title: string;
   description?: string;
   image?: string;
+  /** Offer the button that lets the text react to sound. */
+  sound?: boolean;
 }
 
-const { title, description = "Software engineer, bar pie enthusiast, and poodle dad. Boston, MA.", image } = Astro.props;
+const { title, description = "Software engineer, bar pie enthusiast, and poodle dad. Boston, MA.", image, sound = true } = Astro.props;
 const siteUrl = "https://www.nateotenti.com";
 const pageUrl = new URL(Astro.url.pathname, siteUrl).href;
 // Share card: pages pass their own (see src/pages/og/); anything else gets the home card.
@@ -50,6 +53,7 @@ const ogImage = new URL(image || "/og/index.png", siteUrl).href;
   </head>
   <body class="min-h-svh">
     <slot />
+    {sound && <SoundToggle />}
     <ThemeToggle />
     <script>
       import '../scripts/comments';
