@@ -11,6 +11,7 @@ sh install.sh --version 0.0.22
 export PATH="$HOME/.blood/bin:$PATH"
 
 cd blood
+blood pkg fetch                 # once, after cloning
 blood test
 blood run --release             # writes dist/; the first run downloads about 500 MB of photos
 python3 -m http.server -d dist  # http://localhost:8000

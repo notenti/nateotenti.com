@@ -30,6 +30,7 @@ curl -fsSLo /tmp/install-blood.sh "https://raw.githubusercontent.com/anomalyco/b
 sh /tmp/install-blood.sh --version "$version"
 export PATH="$HOME/.blood/bin:$PATH"
 
+blood pkg fetch
 blood test
 blood run --release
 rm -rf ../dist
